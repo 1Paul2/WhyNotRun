@@ -29,6 +29,7 @@ describe('scanProject', () => {
     expect(ctx.hasDocker).toBe(false);
     expect(ctx.hasEnvExample).toBe(false);
     expect(ctx.hasNodeModules).toBe(false);
+    expect(ctx.missingDependencies).toEqual([]);
   });
 
   it('finds everything in a complete project', () => {
@@ -115,6 +116,35 @@ describe('scanProject', () => {
     });
 
     expect(scanProject(root).nodeVersionFiles).toEqual([{ file: '.node-version', value: '[31m22' }]);
+  });
+
+  it('lists the dependencies that are missing from node_modules', () => {
+    const root = createTempProject({
+      'package.json': JSON.stringify({
+        dependencies: { react: '^19.0.0', '@scope/ui': '1.0.0', express: '^5.0.0' },
+        devDependencies: { vitest: '^5.0.0' },
+      }),
+      'node_modules/react/package.json': '{}',
+      'node_modules/@scope/ui/package.json': '{}',
+      'node_modules/express/': '', // carpeta sin package.json: instalacion incompleta
+    });
+
+    expect(scanProject(root).missingDependencies).toEqual(['express', 'vitest']);
+  });
+
+  it('does not look for missing dependencies when node_modules does not exist', () => {
+    const root = createTempProject({ 'package.json': JSON.stringify({ dependencies: { react: '^19.0.0' } }) });
+
+    expect(scanProject(root).missingDependencies).toEqual([]);
+  });
+
+  it('skips dependency names that are not valid package names', () => {
+    const root = createTempProject({
+      'package.json': JSON.stringify({ dependencies: { '../../outside': '1.0.0', 'ok-name': '1.0.0' } }),
+      'node_modules/': '',
+    });
+
+    expect(scanProject(root).missingDependencies).toEqual(['ok-name']);
   });
 
   it('turns a relative path into an absolute one', () => {

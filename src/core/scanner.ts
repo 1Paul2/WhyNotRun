@@ -52,6 +52,7 @@ export function scanProject(projectPath: string): ProjectContext {
   const has = (name: string) => existsSync(join(rootPath, name));
 
   const { packageJson, packageJsonStatus } = readPackageJson(join(rootPath, 'package.json'));
+  const hasNodeModules = isDirectory(join(rootPath, 'node_modules'));
 
   return {
     rootPath,
@@ -63,8 +64,23 @@ export function scanProject(projectPath: string): ProjectContext {
     hasGit: has('.git'),
     hasDocker: DOCKER_FILES.some(has),
     hasEnvExample: ENV_EXAMPLE_FILES.some(has),
-    hasNodeModules: isDirectory(join(rootPath, 'node_modules')),
+    hasNodeModules,
+    missingDependencies: hasNodeModules ? findMissingDependencies(rootPath, packageJson) : [],
   };
+}
+
+// Nombres validos de paquetes de npm: 'react', 'lodash.merge' o con scope '@types/node'.
+// Los nombres vienen del proyecto (no confiable): si uno no tiene esta forma no lo revisamos ni
+// lo mostramos, asi nunca se usa algo como '../../' para mirar fuera de node_modules.
+const PACKAGE_NAME = /^(@[a-z0-9][a-z0-9._~-]*\/)?[a-z0-9][a-z0-9._~-]*$/i;
+
+function findMissingDependencies(rootPath: string, packageJson: PackageJson | null): string[] {
+  const declared = Object.keys({ ...packageJson?.dependencies, ...packageJson?.devDependencies });
+
+  // Una dependencia esta instalada si existe node_modules/<nombre>/package.json
+  return declared
+    .filter((name) => PACKAGE_NAME.test(name))
+    .filter((name) => !existsSync(join(rootPath, 'node_modules', name, 'package.json')));
 }
 
 function readPackageJson(filePath: string): { packageJson: PackageJson | null; packageJsonStatus: PackageJsonStatus } {

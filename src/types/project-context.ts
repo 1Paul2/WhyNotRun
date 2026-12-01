@@ -48,4 +48,6 @@ export interface ProjectContext {
   hasDocker: boolean; // existe un Dockerfile o un archivo de docker compose
   hasEnvExample: boolean; // existe .env.example o .env.template
   hasNodeModules: boolean; // existe node_modules (se corrio npm install)
+  // Dependencias de package.json que no estan en node_modules (vacio si node_modules no existe)
+  missingDependencies: string[];
 }
