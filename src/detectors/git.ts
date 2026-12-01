@@ -67,6 +67,7 @@ function notARepository(): Diagnostic {
   };
 }
 
+// Correccion - Poll: el aviso "Couldn't read your Git settings" no explicaba que habia pasado
 function gitIdentity(run: CommandRunner, projectPath: string): Diagnostic {
   // Se ejecuta dentro de la carpeta del proyecto, asi cuenta tanto la configuracion global
   // como la que el repositorio pueda tener solo para el.
@@ -80,6 +81,7 @@ function gitIdentity(run: CommandRunner, projectPath: string): Diagnostic {
       id: 'git.identity-unknown',
       severity: 'info',
       title: "Couldn't read your Git settings",
+      explanation: 'Git gave an unexpected answer when asked for your name and email, so whynotrun cannot tell if they are set.',
       solution: 'Run this to see what Git says:',
       commands: ['git config user.name'],
     };

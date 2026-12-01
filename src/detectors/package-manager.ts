@@ -148,13 +148,14 @@ function notInstalled(pm: PackageManagerInfo, platform: NodeJS.Platform, nodeVer
   };
 }
 
+// Correccion - Poll: decia "major version" (jerga); ahora "main version" con un ejemplo de los numeros
 function versionMismatch(pm: PackageManagerInfo, installed: string, nodeVersion: string): Diagnostic {
   const base = {
     id: 'package-manager.version-mismatch',
     severity: 'warning' as const,
     title: `Your ${pm.name} version doesn't match the project`,
     evidence: `You have ${installed}\n${pm.source} asks for ${pm.expectedVersion}`,
-    explanation: `A different major version of ${pm.name} can install packages differently or fail with odd errors.`,
+    explanation: `A different main version of ${pm.name} (for example ${majorOf(installed)} instead of ${majorOf(pm.expectedVersion!)}) can install packages differently or fail with odd errors.`,
   };
 
   if (pm.name === 'npm') {

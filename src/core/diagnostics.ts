@@ -41,8 +41,10 @@ export function summarize(diagnostics: Diagnostic[]): DiagnosticSummary {
 
 // A proposito NO incluimos el mensaje del error: podria contener contenido de archivos del
 // proyecto (por ejemplo, una linea de .env con una contrasena). Solo el nombre del detector.
+// Correccion - Poll: mostraba el nombre interno de la funcion ("gitDetector"); ahora el del
+// chequeo, sin la palabra "Detector" ("git", "packageManager").
 function detectorFailed(detector: Detector): Diagnostic {
-  const name = detector.name || 'unknown';
+  const name = detector.name.replace(/Detector$/, '') || 'unknown';
   return {
     id: 'internal.detector-failed',
     severity: 'warning',
