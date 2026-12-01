@@ -1,0 +1,36 @@
+name: 💡 Suggest a check or an error to explain
+description: A problem that cost you time setting up a project, and that whynotrun could detect or explain.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The best ideas come from real frustrations. You can write in English or Spanish.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem did you have?
+      description: What were you trying to do, and what went wrong?
+      placeholder: I cloned a project and `npm run dev` failed because...
+    validations:
+      required: true
+
+  - type: textarea
+    id: error
+    attributes:
+      label: Error message (if there was one)
+      description: Remove any passwords, tokens or private addresses before pasting.
+      render: text
+
+  - type: textarea
+    id: detection
+    attributes:
+      label: How could whynotrun detect it?
+      description: Which file, command or setting shows the problem? It's fine if you don't know.
+
+  - type: textarea
+    id: fix
+    attributes:
+      label: How did you fix it?
+      description: The command or change that solved it.

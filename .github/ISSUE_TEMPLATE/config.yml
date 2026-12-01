@@ -1,0 +1,9 @@
+# Opciones de la pantalla "New issue": se permiten issues en blanco, y se muestran enlaces utiles
+blank_issues_enabled: true
+contact_links:
+  - name: 📖 Known limitations
+    url: https://github.com/1Paul2/whynotrun/blob/main/docs/limitations.md
+    about: Before reporting, check if it's a known limitation of the current version.
+  - name: 🤝 Contributing guide
+    url: https://github.com/1Paul2/whynotrun/blob/main/CONTRIBUTING.md
+    about: How to set up the project and add a new check.
