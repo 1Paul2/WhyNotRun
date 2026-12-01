@@ -67,6 +67,7 @@ export interface ProjectContext {
   nodeVersionFiles: NodeVersionFile[]; // .nvmrc y .node-version que existan (y no esten vacios)
   frameworks: FrameworkId[]; // puede haber varios (ej: Express + React con Vite) o ninguno
   hasGit: boolean; // existe la carpeta .git
+  gitignore: string[] | null; // renglones del .gitignore de la raiz (null si no existe)
   hasDocker: boolean; // existe un Dockerfile o un archivo de docker compose
   hasEnvExample: boolean; // existe .env.example o .env.template
   envExample: EnvFileNames | null; // el archivo de ejemplo (.env.example, .env.template o .env.sample)

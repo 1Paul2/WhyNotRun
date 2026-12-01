@@ -1,40 +1,79 @@
-// Detector de variables de entorno: compara el archivo de ejemplo (.env.example) con los .env reales.
-// Si al .env le faltan variables, la app suele fallar con errores confusos (ej: "undefined" en la URL
-// de la base de datos).
+// Detector de variables de entorno. Revisa dos cosas:
+// - que los .env reales esten en .gitignore, para no subir contrasenas a GitHub
+// - que tengan todas las variables del archivo de ejemplo (.env.example). Si falta alguna,
+//   la app suele fallar con errores confusos (ej: "undefined" en la URL de la base de datos).
 //
 // Seguridad: solo se comparan NOMBRES. El scanner nunca lee los valores (ver core/env-files.ts).
 
 import type { Detector, Diagnostic } from '../types/diagnostic.js';
 import type { ProjectContext } from '../types/project-context.js';
+import { isIgnored } from '../utils/gitignore.js';
 
 const MAX_NAMES_SHOWN = 5;
 
 export function createEnvDetector(platform: NodeJS.Platform = process.platform): Detector {
   return function envDetector(ctx: ProjectContext): Diagnostic[] {
-    const example = ctx.envExample;
-    if (!example || example.names.length === 0) {
-      return []; // sin archivo de ejemplo no sabemos que variables espera el proyecto
+    const results: Diagnostic[] = [];
+
+    // Primero lo mas grave: un .env con secretos que Git podria subir a GitHub
+    const unprotected = notIgnored(ctx);
+    if (unprotected) {
+      results.push(unprotected);
     }
 
-    if (ctx.envFiles.length === 0) {
-      return [envFileMissing(example.file, platform)];
+    const comparison = compareWithExample(ctx, platform);
+    if (comparison) {
+      results.push(comparison);
     }
-
-    const defined = new Set(ctx.envFiles.flatMap((f) => f.names));
-    const missing = example.names.filter((name) => !defined.has(name));
-    const where = ctx.envFiles.map((f) => f.file).join(' or ');
-
-    if (missing.length > 0) {
-      return [variablesMissing(example.file, where, missing)];
-    }
-
-    const count = `${example.names.length} ${example.names.length === 1 ? 'variable' : 'variables'}`;
-    return [{ id: 'env.complete', severity: 'ok', title: `${where} has every variable from ${example.file} (${count})` }];
+    return results;
   };
 }
 
 // El detector listo para usar, con el sistema operativo real
 export const envDetector = createEnvDetector();
+
+// .env reales que existen pero que el .gitignore no ignora (solo importa si la carpeta usa Git)
+function notIgnored(ctx: ProjectContext): Diagnostic | null {
+  if (!ctx.hasGit) {
+    return null;
+  }
+  const exposed = ctx.envFiles.map((f) => f.file).filter((file) => !isIgnored(file, ctx.gitignore ?? []));
+  if (exposed.length === 0) {
+    return null;
+  }
+
+  return {
+    id: 'env.not-ignored',
+    severity: 'warning',
+    title: exposed.length === 1 ? `${exposed[0]} is not in .gitignore` : `${exposed.join(', ')} are not in .gitignore`,
+    explanation:
+      'These files usually hold passwords and keys. If you commit them, anyone who can see the repository (on GitHub, for example) can read them.',
+    solution: `Open .gitignore (create it in the project folder if it does not exist) and add ${exposed.length === 1 ? 'this line' : 'these lines'}:\n${exposed.join('\n')}`,
+  };
+}
+
+// Compara los nombres del archivo de ejemplo con los de los .env reales
+function compareWithExample(ctx: ProjectContext, platform: NodeJS.Platform): Diagnostic | null {
+  const example = ctx.envExample;
+  if (!example || example.names.length === 0) {
+    return null; // sin archivo de ejemplo no sabemos que variables espera el proyecto
+  }
+
+  if (ctx.envFiles.length === 0) {
+    return envFileMissing(example.file, platform);
+  }
+
+  const defined = new Set(ctx.envFiles.flatMap((f) => f.names));
+  const missing = example.names.filter((name) => !defined.has(name));
+  const where = ctx.envFiles.map((f) => f.file).join(' or ');
+
+  if (missing.length > 0) {
+    return variablesMissing(example.file, where, missing);
+  }
+
+  const count = `${example.names.length} ${example.names.length === 1 ? 'variable' : 'variables'}`;
+  return { id: 'env.complete', severity: 'ok', title: `${where} has every variable from ${example.file} (${count})` };
+}
 
 function envFileMissing(exampleFile: string, platform: NodeJS.Platform): Diagnostic {
   // `copy` funciona en PowerShell y en la terminal clasica de Windows; `cp` en macOS y Linux
