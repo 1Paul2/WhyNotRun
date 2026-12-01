@@ -5,6 +5,10 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Command } from 'commander';
+import { runDiagnostics } from '../core/diagnostics.js';
+import { exitCodeFor, printReport } from '../core/report.js';
+import { scanProject } from '../core/scanner.js';
+import { allDetectors } from '../detectors/index.js';
 
 // Leemos la version desde package.json para no tener que escribirla en dos lugares.
 // Este archivo esta en src/cli/ (o dist/cli/ ya compilado): package.json queda dos carpetas arriba.
@@ -18,11 +22,13 @@ program
   .description("Find out why your project won't run, and how to fix it.")
   .version(version);
 
+// isDefault: escribir solo `whynotrun` (sin comando) corre doctor en la carpeta actual.
+// Asi una persona que recien empieza no necesita saber ningun comando.
 program
-  .command('doctor')
-  .description('Check the project and your environment for problems')
+  .command('doctor', { isDefault: true })
+  .description('Check the project and your environment for problems (default command)')
   .option('-p, --path <dir>', 'folder of the project to check', process.cwd())
-  .action((options: { path: string }) => {
+  .action(async (options: { path: string }) => {
     // resolve() convierte rutas relativas (./app) en absolutas (C:\...\app)
     const projectPath = resolve(options.path);
 
@@ -32,9 +38,14 @@ program
       return;
     }
 
-    console.log(`🩺 whynotrun: checking ${projectPath}`);
-    console.log('');
-    console.log('No checks yet. They will be added in the next steps.');
+    // El recorrido completo: leer la carpeta → correr los chequeos → mostrar el reporte
+    const ctx = scanProject(projectPath);
+    const run = await runDiagnostics(ctx, allDetectors);
+    printReport(ctx.rootPath, run);
+
+    // 1 si hubo errores, para que la integracion continua (u otro programa) sepa que algo fallo
+    process.exitCode = exitCodeFor(run.summary);
   });
 
-program.parse();
+// parseAsync (y no parse) porque la accion de doctor es asincrona: espera a que termine
+await program.parseAsync();

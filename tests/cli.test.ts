@@ -2,17 +2,24 @@
 
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { createTempProject } from './helpers/temp-project.js';
 
 // Rutas absolutas, para que los tests funcionen sin importar desde que carpeta se corran
 const projectRoot = fileURLToPath(new URL('..', import.meta.url));
 const cliEntry = fileURLToPath(new URL('../src/cli/index.ts', import.meta.url));
 
-// Corre la CLI con Node + tsx (sin compilar) y devuelve lo que imprimio y su codigo de salida
-function runCli(args: string[]) {
-  const result = spawnSync(process.execPath, ['--import', 'tsx', cliEntry, ...args], {
-    cwd: projectRoot,
+// Ruta completa a tsx dentro de NUESTRO node_modules. Si solo pusieramos 'tsx', Node lo buscaria
+// en la carpeta desde donde se ejecuta, y en los proyectos temporales de prueba no existe.
+const tsxLoader = pathToFileURL(createRequire(import.meta.url).resolve('tsx')).href;
+
+// Corre la CLI con Node + tsx (sin compilar) y devuelve lo que imprimio y su codigo de salida.
+// `cwd` es la carpeta desde donde se ejecuta, como si la persona hubiera hecho `cd` ahi.
+function runCli(args: string[], cwd = projectRoot) {
+  const result = spawnSync(process.execPath, ['--import', tsxLoader, cliEntry, ...args], {
+    cwd,
     encoding: 'utf8',
     timeout: 30_000,
   });
@@ -35,11 +42,21 @@ describe('whynotrun CLI', () => {
     expect(stdout).toContain('doctor');
   });
 
-  it('checks the folder given with --path', () => {
-    const { stdout, status } = runCli(['doctor', '--path', projectRoot]);
+  it('checks the folder given with --path and prints the report', () => {
+    const project = createTempProject({ 'package.json': '{}' }); // su ruta tiene un espacio
+    const { stdout, status } = runCli(['doctor', '--path', project]);
 
     expect(status).toBe(0);
-    expect(stdout).toContain('whynotrun: checking');
+    expect(stdout).toContain(`whynotrun: checking ${project}`);
+    expect(stdout).toContain('No checks ran.'); // todavia no hay detectores (llegan en el Paso 4)
+  });
+
+  it('runs doctor in the current folder when called with no arguments', () => {
+    const project = createTempProject({ 'package.json': '{}' });
+    const { stdout, status } = runCli([], project);
+
+    expect(status).toBe(0);
+    expect(stdout).toContain(`whynotrun: checking ${project}`);
   });
 
   it('fails with exit code 1 when the folder does not exist', () => {
