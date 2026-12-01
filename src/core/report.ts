@@ -42,6 +42,28 @@ export function printReport(rootPath: string, run: DiagnosticRun): void {
   console.log(formatReport(rootPath, run));
 }
 
+// Salida para otros programas (ej: la integracion continua), con `whynotrun doctor --json`.
+// Tiene los mismos datos que el reporte de texto, sin colores ni iconos.
+export interface JsonReport {
+  tool: 'whynotrun';
+  version: string; // version de whynotrun que genero el reporte
+  path: string; // carpeta revisada
+  ok: boolean; // true si no hay errores (los avisos no cuentan)
+  summary: DiagnosticSummary;
+  diagnostics: Diagnostic[];
+}
+
+export function toJsonReport(rootPath: string, run: DiagnosticRun, version: string): JsonReport {
+  return {
+    tool: 'whynotrun',
+    version,
+    path: rootPath,
+    ok: run.summary.error === 0,
+    summary: run.summary,
+    diagnostics: run.diagnostics,
+  };
+}
+
 // Codigo de salida del programa: 1 si hay al menos un error, 0 si no.
 // Asi otros programas (como la integracion continua) saben si algo fallo.
 export function exitCodeFor(summary: DiagnosticSummary): number {

@@ -107,4 +107,25 @@ describe('whynotrun CLI', () => {
     expect(status).toBe(1);
     expect(stderr).toContain('Folder not found');
   });
+
+  it('prints only JSON with --json, and keeps the exit code', () => {
+    const project = createTempProject({
+      'package.json': JSON.stringify({ dependencies: { express: '^5.0.0' } }),
+      'package-lock.json': '{}',
+    });
+    const { stdout, status } = runCli(['doctor', '--path', project, '--json']);
+    const report = JSON.parse(stdout); // falla si hay algo que no sea JSON (iconos, colores, textos)
+
+    expect(status).toBe(1);
+    expect(report).toMatchObject({ tool: 'whynotrun', path: project, ok: false });
+    expect(report.summary.error).toBeGreaterThanOrEqual(1);
+    expect(report.diagnostics.map((d: { id: string }) => d.id)).toContain('dependencies.not-installed');
+  });
+
+  it('reports a missing folder as JSON too when --json is used', () => {
+    const { stdout, status } = runCli(['doctor', '--path', 'this-folder-does-not-exist', '--json']);
+
+    expect(status).toBe(1);
+    expect(JSON.parse(stdout)).toMatchObject({ ok: false, error: 'Folder not found' });
+  });
 });
