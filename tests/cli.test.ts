@@ -135,7 +135,8 @@ describe('whynotrun CLI', () => {
     const first = runCli(['verify', '--path', project], projectRoot, cacheDir);
     expect(first.status).toBe(1);
     expect(first.stdout).toContain('This is the first check of this project');
-    expect(first.stdout).toContain('Fix it and run: whynotrun verify');
+    // "it" o "them" depende de la maquina: si Git no tiene nombre y email (como en la CI), hay un aviso mas
+    expect(first.stdout).toMatch(/Fix (it|them) and run: whynotrun verify/);
 
     // La persona sigue el consejo e instala las dependencias
     mkdirSync(join(project, 'node_modules', 'express'), { recursive: true });
