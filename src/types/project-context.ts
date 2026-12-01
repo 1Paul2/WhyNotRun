@@ -37,6 +37,14 @@ export type Lockfile =
 // - 'express':    servidor web con Express
 export type FrameworkId = 'nextjs' | 'vite-react' | 'vite' | 'express';
 
+// Archivos que cada gestor escribe dentro de node_modules al terminar de instalar.
+// La fecha de ese archivo dice cuando fue la ultima instalacion.
+export type InstallMarker =
+  | '.package-lock.json' // npm
+  | '.modules.yaml' // pnpm
+  | '.yarn-integrity' // yarn 1
+  | '.yarn-state.yml'; // yarn 2 en adelante
+
 // Archivos donde un proyecto indica que version de Node usa el equipo (los lee nvm y otras herramientas)
 export type NodeVersionFileName = '.nvmrc' | '.node-version';
 
@@ -58,4 +66,7 @@ export interface ProjectContext {
   hasNodeModules: boolean; // existe node_modules (se corrio npm install)
   // Dependencias de package.json que no estan en node_modules (vacio si node_modules no existe)
   missingDependencies: string[];
+  // Fecha de ultima modificacion (en milisegundos) de cada lockfile y de cada marca de instalacion
+  lockfileTimes: Partial<Record<Lockfile, number>>;
+  installMarkerTimes: Partial<Record<InstallMarker, number>>;
 }

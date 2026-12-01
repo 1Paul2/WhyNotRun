@@ -1,9 +1,12 @@
 // Tests del detector de lockfiles.
 
+import { utimesSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { scanProject } from '../src/core/scanner.js';
 import { createLockfilesDetector } from '../src/detectors/lockfiles.js';
 import type { Diagnostic } from '../src/types/diagnostic.js';
+import { fakeContext } from './helpers/context.js';
 import { createTempProject } from './helpers/temp-project.js';
 
 const pkg = (fields: object = {}) => JSON.stringify({ name: 'my-app', ...fields });
@@ -53,5 +56,60 @@ describe('lockfiles detector (mixed lockfiles)', () => {
 
     expect(result?.id).toBe('lockfiles.bun-both');
     expect(result?.severity).toBe('info');
+  });
+});
+
+describe('lockfiles detector (out of date install)', () => {
+  const HOUR = 60 * 60 * 1000;
+  const now = Date.now();
+
+  // Un proyecto npm ya instalado, con las fechas que le pasemos
+  function checkTimes(lockfileTime: number, installTime: number | undefined, overrides: object = {}) {
+    const ctx = fakeContext({
+      packageJson: {},
+      packageJsonStatus: 'ok',
+      lockfiles: ['package-lock.json'],
+      hasNodeModules: true,
+      lockfileTimes: { 'package-lock.json': lockfileTime },
+      installMarkerTimes: installTime === undefined ? {} : { '.package-lock.json': installTime },
+      ...overrides,
+    });
+    return createLockfilesDetector('win32')(ctx) as Diagnostic[];
+  }
+
+  it('warns when the lockfile changed after the last install', () => {
+    const [result] = checkTimes(now, now - HOUR);
+
+    expect(result?.id).toBe('lockfiles.outdated-install');
+    expect(result?.severity).toBe('warning');
+    expect(result?.evidence).toBe('package-lock.json changed after the last npm install');
+    expect(result?.commands).toEqual(['npm install']);
+  });
+
+  it('does not warn right after installing (both files written almost at the same time)', () => {
+    expect(checkTimes(now, now - 2000)).toEqual([]);
+    expect(checkTimes(now - HOUR, now)).toEqual([]);
+  });
+
+  it('says nothing when it does not know when the last install was', () => {
+    expect(checkTimes(now, undefined)).toEqual([]);
+  });
+
+  it('leaves it to the dependencies check when some are already missing', () => {
+    expect(checkTimes(now, now - HOUR, { missingDependencies: ['express'] })).toEqual([]);
+  });
+
+  it('reads the real file dates through the scanner', () => {
+    const root = createTempProject({
+      'package.json': pkg({ dependencies: {} }),
+      'package-lock.json': '{}',
+      'node_modules/.package-lock.json': '{}',
+    });
+    const anHourAgo = new Date(now - HOUR);
+    utimesSync(join(root, 'node_modules', '.package-lock.json'), anHourAgo, anHourAgo);
+
+    const [result] = createLockfilesDetector('win32')(scanProject(root)) as Diagnostic[];
+
+    expect(result?.id).toBe('lockfiles.outdated-install');
   });
 });
