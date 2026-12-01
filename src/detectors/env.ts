@@ -1,0 +1,64 @@
+// Detector de variables de entorno: compara el archivo de ejemplo (.env.example) con los .env reales.
+// Si al .env le faltan variables, la app suele fallar con errores confusos (ej: "undefined" en la URL
+// de la base de datos).
+//
+// Seguridad: solo se comparan NOMBRES. El scanner nunca lee los valores (ver core/env-files.ts).
+
+import type { Detector, Diagnostic } from '../types/diagnostic.js';
+import type { ProjectContext } from '../types/project-context.js';
+
+const MAX_NAMES_SHOWN = 5;
+
+export function createEnvDetector(platform: NodeJS.Platform = process.platform): Detector {
+  return function envDetector(ctx: ProjectContext): Diagnostic[] {
+    const example = ctx.envExample;
+    if (!example || example.names.length === 0) {
+      return []; // sin archivo de ejemplo no sabemos que variables espera el proyecto
+    }
+
+    if (ctx.envFiles.length === 0) {
+      return [envFileMissing(example.file, platform)];
+    }
+
+    const defined = new Set(ctx.envFiles.flatMap((f) => f.names));
+    const missing = example.names.filter((name) => !defined.has(name));
+    const where = ctx.envFiles.map((f) => f.file).join(' or ');
+
+    if (missing.length > 0) {
+      return [variablesMissing(example.file, where, missing)];
+    }
+
+    const count = `${example.names.length} ${example.names.length === 1 ? 'variable' : 'variables'}`;
+    return [{ id: 'env.complete', severity: 'ok', title: `${where} has every variable from ${example.file} (${count})` }];
+  };
+}
+
+// El detector listo para usar, con el sistema operativo real
+export const envDetector = createEnvDetector();
+
+function envFileMissing(exampleFile: string, platform: NodeJS.Platform): Diagnostic {
+  // `copy` funciona en PowerShell y en la terminal clasica de Windows; `cp` en macOS y Linux
+  const copy = platform === 'win32' ? 'copy' : 'cp';
+  return {
+    id: 'env.file-missing',
+    severity: 'warning',
+    title: '.env file is missing',
+    explanation: `The project lists the settings it needs in ${exampleFile}, but there is no .env with your own values. Without it, the app may crash or connect to the wrong place.`,
+    solution: `Copy the example, then open .env and fill in your values:`,
+    commands: [`${copy} ${exampleFile} .env`],
+  };
+}
+
+function variablesMissing(exampleFile: string, where: string, missing: string[]): Diagnostic {
+  const shown = missing.slice(0, MAX_NAMES_SHOWN).join(', ');
+  const rest = missing.length - MAX_NAMES_SHOWN;
+
+  return {
+    id: 'env.variables-missing',
+    severity: 'warning',
+    title: missing.length === 1 ? `.env is missing ${missing[0]}` : `.env is missing ${missing.length} variables`,
+    evidence: `Missing: ${rest > 0 ? `${shown} and ${rest} more` : shown}`,
+    explanation: `${exampleFile} says the project needs these variables, but they are not in ${where}.`,
+    solution: `Add them to ${where.split(' or ')[0]}. Look at ${exampleFile} to see what each one should look like.`,
+  };
+}
