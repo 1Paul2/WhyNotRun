@@ -6,7 +6,9 @@
 // datos internos que arma el scanner.
 
 import { spawnSync } from 'node:child_process';
+import { readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { runDiagnostics } from '../src/core/diagnostics.js';
@@ -70,11 +72,16 @@ describe('secrets never appear', () => {
     expectNoSecrets(JSON.stringify(run));
   });
 
-  function runCli(extraArgs: string[] = []) {
+  // El historial va a una carpeta temporal, para poder revisarlo y no tocar la cache real
+  function runCli(extraArgs: string[] = [], cacheDir = createTempProject()) {
     const cliEntry = fileURLToPath(new URL('../src/cli/index.ts', import.meta.url));
     const tsxLoader = pathToFileURL(createRequire(import.meta.url).resolve('tsx')).href;
     const args = ['--import', tsxLoader, cliEntry, 'doctor', '--path', projectWithSecrets(), ...extraArgs];
-    return spawnSync(process.execPath, args, { encoding: 'utf8', timeout: 30_000 });
+    return spawnSync(process.execPath, args, {
+      encoding: 'utf8',
+      timeout: 30_000,
+      env: { ...process.env, WHYNOTRUN_CACHE_DIR: cacheDir },
+    });
   }
 
   it('in the text the CLI prints', () => {
@@ -89,5 +96,14 @@ describe('secrets never appear', () => {
 
     expect(JSON.parse(result.stdout).diagnostics.length).toBeGreaterThan(0); // la herramienta corrio de verdad
     expectNoSecrets(result.stdout + result.stderr);
+  });
+
+  it('in the history that verify saves', () => {
+    const cacheDir = createTempProject();
+    runCli([], cacheDir);
+    const saved = readdirSync(cacheDir).map((file) => readFileSync(join(cacheDir, file), 'utf8'));
+
+    expect(saved.length).toBeGreaterThan(0); // el historial se guardo de verdad
+    expectNoSecrets(saved.join('\n'));
   });
 });

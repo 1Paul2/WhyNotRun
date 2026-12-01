@@ -6,6 +6,7 @@
 import chalk, { Chalk, type ChalkInstance } from 'chalk';
 import type { Diagnostic, Severity } from '../types/diagnostic.js';
 import type { DiagnosticRun, DiagnosticSummary } from './diagnostics.js';
+import type { RunChanges } from './history.js';
 
 export interface ReportOptions {
   // true: con colores. Si no se indica, Chalk decide solo (sin colores si la salida va a un archivo,
@@ -134,9 +135,24 @@ function formatSummary(summary: DiagnosticSummary, c: ChalkInstance): string {
   if (summary.error > 0) parts.push(c.red(plural(summary.error, 'error')));
   if (summary.warning > 0) parts.push(c.yellow(plural(summary.warning, 'warning')));
 
-  // Cuando exista `whynotrun verify` (Paso 8), este mensaje va a recomendarlo
+  // Recomienda verify, que ademas de revisar de nuevo muestra que se arreglo desde la vez anterior
   const pronoun = summary.error + summary.warning === 1 ? 'it' : 'them';
-  return `${parts.join(', ')}. Fix ${pronoun} and run whynotrun again.`;
+  return `${parts.join(', ')}. Fix ${pronoun} and run: ${c.cyan('whynotrun verify')}`;
+}
+
+// Seccion de `whynotrun verify`: que cambio desde la revision anterior
+export function formatChanges(changes: RunChanges, previousDate: string, options: ReportOptions = {}): string {
+  const c = options.color === undefined ? chalk : new Chalk({ level: options.color ? 1 : 0 });
+  const lines = [c.bold(`Since the last check (${previousDate}):`)];
+
+  for (const r of changes.fixed) lines.push(`  ${c.green(ICONS.ok)} Fixed: ${r.title}`);
+  for (const r of changes.newProblems) lines.push(`  ${severityColor(r.severity, c)(ICONS[r.severity])} New: ${r.title}`);
+  for (const r of changes.stillThere) lines.push(`  ${c.dim('•')} Still there: ${r.title}`);
+
+  if (lines.length === 1) {
+    lines.push(`  ${c.dim('Nothing changed.')}`);
+  }
+  return lines.join('\n');
 }
 
 function plural(count: number, word: string): string {

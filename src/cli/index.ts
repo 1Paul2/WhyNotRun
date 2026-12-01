@@ -6,7 +6,8 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Command } from 'commander';
 import { runDiagnostics } from '../core/diagnostics.js';
-import { exitCodeFor, formatExplanation, printReport, toJsonReport } from '../core/report.js';
+import { compareRuns, loadPreviousRun, saveRun } from '../core/history.js';
+import { exitCodeFor, formatChanges, formatExplanation, printReport, toJsonReport } from '../core/report.js';
 import { scanProject } from '../core/scanner.js';
 import { allDetectors } from '../detectors/index.js';
 import { explainError } from '../explain/patterns.js';
@@ -23,6 +24,55 @@ program
   .description("Find out why your project won't run, and how to fix it.")
   .version(version);
 
+interface CheckOptions {
+  path: string;
+  json?: boolean;
+}
+
+// El recorrido completo que comparten doctor y verify:
+// leer la carpeta → correr los chequeos → mostrar el reporte → guardar el resultado en el historial.
+// Con compare = true (verify), ademas muestra que cambio desde la revision anterior.
+async function checkProject(options: CheckOptions, compare: boolean): Promise<void> {
+  // resolve() convierte rutas relativas (./app) en absolutas (C:\...\app)
+  const projectPath = resolve(options.path);
+
+  if (!existsSync(projectPath) || !statSync(projectPath).isDirectory()) {
+    if (options.json) {
+      // Con --json, tambien el error sale como JSON, para que el otro programa lo pueda leer
+      console.log(JSON.stringify({ tool: 'whynotrun', version, path: projectPath, ok: false, error: 'Folder not found' }, null, 2));
+    } else {
+      console.error(`✖ Folder not found: ${projectPath}`);
+    }
+    process.exitCode = 1;
+    return;
+  }
+
+  const ctx = scanProject(projectPath);
+  const run = await runDiagnostics(ctx, allDetectors);
+  const previous = compare ? loadPreviousRun(ctx.rootPath) : null;
+  const changes = previous ? compareRuns(previous, run.diagnostics) : null;
+
+  if (options.json) {
+    const report = toJsonReport(ctx.rootPath, run, version);
+    console.log(JSON.stringify(compare ? { ...report, previousCheck: previous?.savedAt ?? null, changes } : report, null, 2));
+  } else {
+    printReport(ctx.rootPath, run);
+    if (compare) {
+      console.log('');
+      console.log(
+        previous && changes
+          ? formatChanges(changes, new Date(previous.savedAt).toLocaleString())
+          : 'This is the first check of this project, so there is nothing to compare yet.',
+      );
+    }
+  }
+
+  saveRun(ctx.rootPath, run.diagnostics);
+
+  // 1 si hubo errores, para que la integracion continua (u otro programa) sepa que algo fallo
+  process.exitCode = exitCodeFor(run.summary);
+}
+
 // isDefault: escribir solo `whynotrun` (sin comando) corre doctor en la carpeta actual.
 // Asi una persona que recien empieza no necesita saber ningun comando.
 program
@@ -30,33 +80,15 @@ program
   .description('Check the project and your environment for problems (default command)')
   .option('-p, --path <dir>', 'folder of the project to check', process.cwd())
   .option('--json', 'print the result as JSON (for CI and other tools)')
-  .action(async (options: { path: string; json?: boolean }) => {
-    // resolve() convierte rutas relativas (./app) en absolutas (C:\...\app)
-    const projectPath = resolve(options.path);
+  .action((options: CheckOptions) => checkProject(options, false));
 
-    if (!existsSync(projectPath) || !statSync(projectPath).isDirectory()) {
-      if (options.json) {
-        // Con --json, tambien el error sale como JSON, para que el otro programa lo pueda leer
-        console.log(JSON.stringify({ tool: 'whynotrun', version, path: projectPath, ok: false, error: 'Folder not found' }, null, 2));
-      } else {
-        console.error(`✖ Folder not found: ${projectPath}`);
-      }
-      process.exitCode = 1;
-      return;
-    }
-
-    // El recorrido completo: leer la carpeta → correr los chequeos → mostrar el reporte
-    const ctx = scanProject(projectPath);
-    const run = await runDiagnostics(ctx, allDetectors);
-    if (options.json) {
-      console.log(JSON.stringify(toJsonReport(ctx.rootPath, run, version), null, 2));
-    } else {
-      printReport(ctx.rootPath, run);
-    }
-
-    // 1 si hubo errores, para que la integracion continua (u otro programa) sepa que algo fallo
-    process.exitCode = exitCodeFor(run.summary);
-  });
+// verify: lo mismo que doctor, y ademas dice que se arreglo desde la ultima revision
+program
+  .command('verify')
+  .description('Check again and show what was fixed since the last check')
+  .option('-p, --path <dir>', 'folder of the project to check', process.cwd())
+  .option('--json', 'print the result as JSON (for CI and other tools)')
+  .action((options: CheckOptions) => checkProject(options, true));
 
 // explain: la persona pega un error y le decimos que significa.
 // El texto puede venir como argumento (whynotrun explain "EADDRINUSE :::3000") o por una tuberia
