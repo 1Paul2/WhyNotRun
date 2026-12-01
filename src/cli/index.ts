@@ -5,12 +5,13 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Command } from 'commander';
-import { runDiagnostics } from '../core/diagnostics.js';
+import { runDiagnostics, type DiagnosticSummary } from '../core/diagnostics.js';
 import { compareRuns, loadPreviousRun, saveRun } from '../core/history.js';
 import { exitCodeFor, formatChanges, formatExplanation, printReport, toJsonReport } from '../core/report.js';
 import { scanProject } from '../core/scanner.js';
 import { allDetectors } from '../detectors/index.js';
 import { explainError } from '../explain/patterns.js';
+import { shouldOfferRecheck, waitForEnter } from './interactive.js';
 
 // Leemos la version desde package.json para no tener que escribirla en dos lugares.
 // Este archivo esta en src/cli/ (o dist/cli/ ya compilado): package.json queda dos carpetas arriba.
@@ -27,12 +28,35 @@ program
 interface CheckOptions {
   path: string;
   json?: boolean;
+  interactive: boolean; // false con --no-interactive
+}
+
+// doctor y verify: revisan una vez y, si hay problemas y una persona en la terminal, ofrecen volver
+// a revisar con Enter. Cada nueva revision compara con la anterior, para mostrar que se arreglo.
+async function checkUntilDone(options: CheckOptions, compare: boolean): Promise<void> {
+  let compareThisTime = compare;
+  for (;;) {
+    const summary = await checkProject(options, compareThisTime);
+    const conditions = {
+      json: Boolean(options.json),
+      interactive: options.interactive,
+      isTTY: Boolean(process.stdin.isTTY && process.stdout.isTTY),
+      ci: Boolean(process.env.CI),
+    };
+    if (!summary || !shouldOfferRecheck(summary, conditions)) return;
+
+    console.log('');
+    if (!(await waitForEnter())) return;
+    console.log('');
+    compareThisTime = true;
+  }
 }
 
 // El recorrido completo que comparten doctor y verify:
 // leer la carpeta → correr los chequeos → mostrar el reporte → guardar el resultado en el historial.
 // Con compare = true (verify), ademas muestra que cambio desde la revision anterior.
-async function checkProject(options: CheckOptions, compare: boolean): Promise<void> {
+// Devuelve el conteo de resultados, o null si la carpeta no existe.
+async function checkProject(options: CheckOptions, compare: boolean): Promise<DiagnosticSummary | null> {
   // resolve() convierte rutas relativas (./app) en absolutas (C:\...\app)
   const projectPath = resolve(options.path);
 
@@ -44,7 +68,7 @@ async function checkProject(options: CheckOptions, compare: boolean): Promise<vo
       console.error(`✖ Folder not found: ${projectPath}`);
     }
     process.exitCode = 1;
-    return;
+    return null;
   }
 
   const ctx = scanProject(projectPath);
@@ -71,6 +95,7 @@ async function checkProject(options: CheckOptions, compare: boolean): Promise<vo
 
   // 1 si hubo errores, para que la integracion continua (u otro programa) sepa que algo fallo
   process.exitCode = exitCodeFor(run.summary);
+  return run.summary;
 }
 
 // isDefault: escribir solo `whynotrun` (sin comando) corre doctor en la carpeta actual.
@@ -80,7 +105,8 @@ program
   .description('Check the project and your environment for problems (default command)')
   .option('-p, --path <dir>', 'folder of the project to check', process.cwd())
   .option('--json', 'print the result as JSON (for CI and other tools)')
-  .action((options: CheckOptions) => checkProject(options, false));
+  .option('--no-interactive', 'do not offer to check again with Enter (for scripts)')
+  .action((options: CheckOptions) => checkUntilDone(options, false));
 
 // verify: lo mismo que doctor, y ademas dice que se arreglo desde la ultima revision
 program
@@ -88,7 +114,8 @@ program
   .description('Check again and show what was fixed since the last check')
   .option('-p, --path <dir>', 'folder of the project to check', process.cwd())
   .option('--json', 'print the result as JSON (for CI and other tools)')
-  .action((options: CheckOptions) => checkProject(options, true));
+  .option('--no-interactive', 'do not offer to check again with Enter (for scripts)')
+  .action((options: CheckOptions) => checkUntilDone(options, true));
 
 // explain: la persona pega un error y le decimos que significa.
 // El texto puede venir como argumento (whynotrun explain "EADDRINUSE :::3000") o por una tuberia
