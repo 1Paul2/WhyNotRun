@@ -89,7 +89,10 @@ describe('formatReport', () => {
       { color: false },
     );
 
+    const oneWarning = formatReport(ROOT, runOf([{ id: 'a', severity: 'warning', title: 'A' }]), { color: false });
+
     expect(twoErrors).toContain('2 errors. Fix them');
+    expect(oneWarning).toContain('1 warning. Fix it and run whynotrun again.');
     expect(allGood).toContain('All good: 2 checks passed.');
   });
 

@@ -76,6 +76,7 @@ function addDetail(lines: string[], label: string, text: string | undefined, c: 
   }
 }
 
+// Correccion - Poll: con un solo problema decia "Fix them"; ahora dice "Fix it"
 function formatSummary(summary: DiagnosticSummary, c: ChalkInstance): string {
   const total = summary.error + summary.warning + summary.info + summary.ok;
   if (total === 0) {
@@ -91,7 +92,8 @@ function formatSummary(summary: DiagnosticSummary, c: ChalkInstance): string {
   if (summary.warning > 0) parts.push(c.yellow(plural(summary.warning, 'warning')));
 
   // Cuando exista `whynotrun verify` (Paso 8), este mensaje va a recomendarlo
-  return `${parts.join(', ')}. Fix them and run whynotrun again.`;
+  const pronoun = summary.error + summary.warning === 1 ? 'it' : 'them';
+  return `${parts.join(', ')}. Fix ${pronoun} and run whynotrun again.`;
 }
 
 function plural(count: number, word: string): string {
