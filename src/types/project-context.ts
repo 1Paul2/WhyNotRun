@@ -45,6 +45,12 @@ export type InstallMarker =
   | '.yarn-integrity' // yarn 1
   | '.yarn-state.yml'; // yarn 2 en adelante
 
+// Un archivo de variables de entorno y los NOMBRES que define. Nunca se guardan los valores.
+export interface EnvFileNames {
+  file: string; // ej: '.env.example' o '.env.local'
+  names: string[]; // ej: ['DATABASE_URL', 'PORT']
+}
+
 // Archivos donde un proyecto indica que version de Node usa el equipo (los lee nvm y otras herramientas)
 export type NodeVersionFileName = '.nvmrc' | '.node-version';
 
@@ -61,12 +67,20 @@ export interface ProjectContext {
   nodeVersionFiles: NodeVersionFile[]; // .nvmrc y .node-version que existan (y no esten vacios)
   frameworks: FrameworkId[]; // puede haber varios (ej: Express + React con Vite) o ninguno
   hasGit: boolean; // existe la carpeta .git
+  gitignore: string[] | null; // renglones del .gitignore de la raiz (null si no existe)
   hasDocker: boolean; // existe un Dockerfile o un archivo de docker compose
+  dockerFiles: string[]; // cuales de esos archivos existen (ej: ['Dockerfile', 'compose.yaml'])
   hasEnvExample: boolean; // existe .env.example o .env.template
+  envExample: EnvFileNames | null; // el archivo de ejemplo (.env.example, .env.template o .env.sample)
+  envFiles: EnvFileNames[]; // los .env con valores reales que existan (.env, .env.local, ...)
+  envUsages: string[]; // nombres usados en el codigo con process.env.X o import.meta.env.X
+  envPort: number | null; // valor de PORT en los .env, solo si es un numero de puerto valido
   hasNodeModules: boolean; // existe node_modules (se corrio npm install)
   // Dependencias de package.json que no estan en node_modules (vacio si node_modules no existe)
   missingDependencies: string[];
   // Fecha de ultima modificacion (en milisegundos) de cada lockfile y de cada marca de instalacion
   lockfileTimes: Partial<Record<Lockfile, number>>;
   installMarkerTimes: Partial<Record<InstallMarker, number>>;
+  // Solo npm: si lo instalado coincide con package-lock.json (null si no se puede saber)
+  npmInstallMatchesLock: boolean | null;
 }

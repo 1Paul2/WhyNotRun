@@ -6,6 +6,7 @@
 import chalk, { Chalk, type ChalkInstance } from 'chalk';
 import type { Diagnostic, Severity } from '../types/diagnostic.js';
 import type { DiagnosticRun, DiagnosticSummary } from './diagnostics.js';
+import type { RunChanges } from './history.js';
 
 export interface ReportOptions {
   // true: con colores. Si no se indica, Chalk decide solo (sin colores si la salida va a un archivo,
@@ -40,6 +41,49 @@ export function formatReport(rootPath: string, run: DiagnosticRun, options: Repo
 
 export function printReport(rootPath: string, run: DiagnosticRun): void {
   console.log(formatReport(rootPath, run));
+}
+
+// Texto de `whynotrun explain`: las explicaciones de los errores reconocidos, con el mismo formato
+// que el reporte de doctor. Si no reconocio ninguno, da ideas de que hacer.
+export function formatExplanation(explanations: Diagnostic[], options: ReportOptions = {}): string {
+  const c = options.color === undefined ? chalk : new Chalk({ level: options.color ? 1 : 0 });
+  const lines = [`🔎 ${c.bold('whynotrun')}: explaining your error`, ''];
+
+  if (explanations.length === 0) {
+    lines.push(
+      `${c.blue(ICONS.info)} I don't recognize this error yet.`,
+      DETAIL_INDENT + c.dim('Fix:'.padEnd(LABEL_WIDTH)) + 'Search the first line of the error on the web, and check your project with:',
+      CONTINUATION + c.cyan('whynotrun doctor'),
+    );
+    return lines.join('\n');
+  }
+
+  for (const explanation of explanations) {
+    lines.push(...formatDiagnostic(explanation, c));
+  }
+  return lines.join('\n');
+}
+
+// Salida para otros programas (ej: la integracion continua), con `whynotrun doctor --json`.
+// Tiene los mismos datos que el reporte de texto, sin colores ni iconos.
+export interface JsonReport {
+  tool: 'whynotrun';
+  version: string; // version de whynotrun que genero el reporte
+  path: string; // carpeta revisada
+  ok: boolean; // true si no hay errores (los avisos no cuentan)
+  summary: DiagnosticSummary;
+  diagnostics: Diagnostic[];
+}
+
+export function toJsonReport(rootPath: string, run: DiagnosticRun, version: string): JsonReport {
+  return {
+    tool: 'whynotrun',
+    version,
+    path: rootPath,
+    ok: run.summary.error === 0,
+    summary: run.summary,
+    diagnostics: run.diagnostics,
+  };
 }
 
 // Codigo de salida del programa: 1 si hay al menos un error, 0 si no.
@@ -91,9 +135,24 @@ function formatSummary(summary: DiagnosticSummary, c: ChalkInstance): string {
   if (summary.error > 0) parts.push(c.red(plural(summary.error, 'error')));
   if (summary.warning > 0) parts.push(c.yellow(plural(summary.warning, 'warning')));
 
-  // Cuando exista `whynotrun verify` (Paso 8), este mensaje va a recomendarlo
+  // Recomienda verify, que ademas de revisar de nuevo muestra que se arreglo desde la vez anterior
   const pronoun = summary.error + summary.warning === 1 ? 'it' : 'them';
-  return `${parts.join(', ')}. Fix ${pronoun} and run whynotrun again.`;
+  return `${parts.join(', ')}. Fix ${pronoun} and run: ${c.cyan('whynotrun verify')}`;
+}
+
+// Seccion de `whynotrun verify`: que cambio desde la revision anterior
+export function formatChanges(changes: RunChanges, previousDate: string, options: ReportOptions = {}): string {
+  const c = options.color === undefined ? chalk : new Chalk({ level: options.color ? 1 : 0 });
+  const lines = [c.bold(`Since the last check (${previousDate}):`)];
+
+  for (const r of changes.fixed) lines.push(`  ${c.green(ICONS.ok)} Fixed: ${r.title}`);
+  for (const r of changes.newProblems) lines.push(`  ${severityColor(r.severity, c)(ICONS[r.severity])} New: ${r.title}`);
+  for (const r of changes.stillThere) lines.push(`  ${c.dim('•')} Still there: ${r.title}`);
+
+  if (lines.length === 1) {
+    lines.push(`  ${c.dim('Nothing changed.')}`);
+  }
+  return lines.join('\n');
 }
 
 function plural(count: number, word: string): string {

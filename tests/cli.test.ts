@@ -1,8 +1,9 @@
 // Tests de la CLI: la ejecutan como lo haria una persona en la terminal y revisan la salida.
 
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { createTempProject } from './helpers/temp-project.js';
@@ -17,11 +18,13 @@ const tsxLoader = pathToFileURL(createRequire(import.meta.url).resolve('tsx')).h
 
 // Corre la CLI con Node + tsx (sin compilar) y devuelve lo que imprimio y su codigo de salida.
 // `cwd` es la carpeta desde donde se ejecuta, como si la persona hubiera hecho `cd` ahi.
-function runCli(args: string[], cwd = projectRoot) {
+// `cacheDir`: donde guarda el historial; por defecto una carpeta temporal nueva, para no tocar la real.
+function runCli(args: string[], cwd = projectRoot, cacheDir = createTempProject()) {
   const result = spawnSync(process.execPath, ['--import', tsxLoader, cliEntry, ...args], {
     cwd,
     encoding: 'utf8',
     timeout: 30_000,
+    env: { ...process.env, WHYNOTRUN_CACHE_DIR: cacheDir, FORCE_COLOR: '0' },
   });
   return { stdout: result.stdout, stderr: result.stderr, status: result.status };
 }
@@ -98,7 +101,9 @@ describe('whynotrun CLI', () => {
     const { stdout, status } = runCli([], project);
 
     expect(status).toBe(0);
-    expect(stdout).toContain(`whynotrun: checking ${project}`);
+    // realpathSync: en macOS /var es un acceso directo a /private/var, y un programa que corre
+    // dentro de la carpeta ve la ruta real. Es la misma carpeta escrita de otra forma.
+    expect(stdout).toContain(`whynotrun: checking ${realpathSync(project)}`);
   });
 
   it('fails with exit code 1 when the folder does not exist', () => {
@@ -106,5 +111,61 @@ describe('whynotrun CLI', () => {
 
     expect(status).toBe(1);
     expect(stderr).toContain('Folder not found');
+  });
+
+  it('prints only JSON with --json, and keeps the exit code', () => {
+    const project = createTempProject({
+      'package.json': JSON.stringify({ dependencies: { express: '^5.0.0' } }),
+      'package-lock.json': '{}',
+    });
+    const { stdout, status } = runCli(['doctor', '--path', project, '--json']);
+    const report = JSON.parse(stdout); // falla si hay algo que no sea JSON (iconos, colores, textos)
+
+    expect(status).toBe(1);
+    expect(report).toMatchObject({ tool: 'whynotrun', path: project, ok: false });
+    expect(report.summary.error).toBeGreaterThanOrEqual(1);
+    expect(report.diagnostics.map((d: { id: string }) => d.id)).toContain('dependencies.not-installed');
+  });
+
+  it('verify says what was fixed since the last check', () => {
+    const cacheDir = createTempProject();
+    const project = createTempProject({
+      'package.json': JSON.stringify({ dependencies: { express: '^5.0.0' } }),
+      'package-lock.json': '{}',
+    });
+
+    const first = runCli(['verify', '--path', project], projectRoot, cacheDir);
+    expect(first.status).toBe(1);
+    expect(first.stdout).toContain('This is the first check of this project');
+    // "it" o "them" depende de la maquina: si Git no tiene nombre y email (como en la CI), hay un aviso mas
+    expect(first.stdout).toMatch(/Fix (it|them) and run: whynotrun verify/);
+
+    // La persona sigue el consejo e instala las dependencias
+    mkdirSync(join(project, 'node_modules', 'express'), { recursive: true });
+    writeFileSync(join(project, 'node_modules', 'express', 'package.json'), '{}');
+
+    const second = runCli(['verify', '--path', project], projectRoot, cacheDir);
+    expect(second.status).toBe(0);
+    expect(second.stdout).toContain('Since the last check');
+    expect(second.stdout).toContain('✔ Fixed: Dependencies are not installed');
+  });
+
+  it('doctor also saves the result, so the first verify after it can compare', () => {
+    const cacheDir = createTempProject();
+    const project = createTempProject({ 'package.json': JSON.stringify({ dependencies: { express: '^5.0.0' } }) });
+
+    runCli(['doctor', '--path', project], projectRoot, cacheDir);
+    const { stdout } = runCli(['verify', '--path', project, '--json'], projectRoot, cacheDir);
+    const report = JSON.parse(stdout);
+
+    expect(report.previousCheck).not.toBeNull();
+    expect(report.changes.stillThere.map((r: { id: string }) => r.id)).toContain('dependencies.not-installed');
+  });
+
+  it('reports a missing folder as JSON too when --json is used', () => {
+    const { stdout, status } = runCli(['doctor', '--path', 'this-folder-does-not-exist', '--json']);
+
+    expect(status).toBe(1);
+    expect(JSON.parse(stdout)).toMatchObject({ ok: false, error: 'Folder not found' });
   });
 });

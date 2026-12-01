@@ -4,8 +4,12 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { z } from 'zod';
+import { readEnvNames, readPortValue } from './env-files.js';
+import { findEnvUsages } from './env-usages.js';
 import { detectFrameworks } from './frameworks.js';
+import { npmInstallMatchesLock } from './npm-lock.js';
 import type {
+  EnvFileNames,
   InstallMarker,
   Lockfile,
   NodeVersionFile,
@@ -44,6 +48,9 @@ const DOCKER_FILES = ['Dockerfile', 'compose.yaml', 'compose.yml', 'docker-compo
 
 const ENV_EXAMPLE_FILES = ['.env.example', '.env.template', '.env.sample'];
 
+// Archivos con los valores reales. Vite y Next.js leen tambien .env.local y los de "development".
+const ENV_FILES = ['.env', '.env.local', '.env.development', '.env.development.local'];
+
 const NODE_VERSION_FILES: NodeVersionFileName[] = ['.nvmrc', '.node-version'];
 
 // Largo maximo que guardamos de un .nvmrc: una version nunca es mas larga
@@ -65,16 +72,54 @@ export function scanProject(projectPath: string): ProjectContext {
     frameworks: detectFrameworks(packageJson),
     // .git normalmente es una carpeta, pero en submodulos y worktrees es un archivo: ambos cuentan
     hasGit: has('.git'),
+    gitignore: readLines(join(rootPath, '.gitignore')),
     hasDocker: DOCKER_FILES.some(has),
+    dockerFiles: DOCKER_FILES.filter(has),
     hasEnvExample: ENV_EXAMPLE_FILES.some(has),
+    envExample: readEnvFiles(rootPath, ENV_EXAMPLE_FILES)[0] ?? null,
+    envFiles: readEnvFiles(rootPath, ENV_FILES),
+    envUsages: findEnvUsages(rootPath),
+    envPort: readEnvPort(rootPath),
     hasNodeModules,
     missingDependencies: hasNodeModules ? findMissingDependencies(rootPath, packageJson) : [],
     lockfileTimes: modifiedTimes(rootPath, LOCKFILES),
     installMarkerTimes: hasNodeModules ? modifiedTimes(join(rootPath, 'node_modules'), INSTALL_MARKERS) : {},
+    npmInstallMatchesLock: hasNodeModules ? npmInstallMatchesLock(rootPath) : null,
   };
 }
 
-const INSTALL_MARKERS: InstallMarker[] = ['.package-lock.json', '.modules.yaml', '.yarn-integrity', '.yarn-state.yml'];
+// El PORT de los .env. Se revisan del mas especifico al mas general, como hacen Vite y Next.js:
+// si .env.local dice un puerto y .env otro, gana .env.local.
+function readEnvPort(rootPath: string): number | null {
+  for (const file of [...ENV_FILES].reverse()) {
+    const port = readPortValue(join(rootPath, file));
+    if (port !== null) return port;
+  }
+  return null;
+}
+
+// Los renglones de un archivo de texto, o null si no existe
+function readLines(filePath: string): string[] | null {
+  try {
+    return readFileSync(filePath, 'utf8').replace(/^\uFEFF/, '').split(/\r?\n/);
+  } catch {
+    return null;
+  }
+}
+
+// Lee los nombres (nunca los valores) de cada archivo que exista
+function readEnvFiles(rootPath: string, files: string[]): EnvFileNames[] {
+  const found: EnvFileNames[] = [];
+  for (const file of files) {
+    const names = readEnvNames(join(rootPath, file));
+    if (names) {
+      found.push({ file, names });
+    }
+  }
+  return found;
+}
+
+const INSTALL_MARKERS: InstallMarker[] =['.package-lock.json', '.modules.yaml', '.yarn-integrity', '.yarn-state.yml'];
 
 // Devuelve { archivo: fecha } solo para los archivos que existen en la carpeta
 function modifiedTimes<T extends string>(folder: string, files: T[]): Partial<Record<T, number>> {
@@ -111,7 +156,7 @@ function readPackageJson(filePath: string): { packageJson: PackageJson | null; p
   try {
     // Algunos editores de Windows (y PowerShell 5.1) guardan los archivos con una marca invisible
     // al principio llamada BOM. JSON.parse falla con ella, asi que la quitamos antes.
-    const text = readFileSync(filePath, 'utf8').replace(/^﻿/, '');
+    const text = readFileSync(filePath, 'utf8').replace(/^\uFEFF/, '');
     const parsed = packageJsonSchema.safeParse(JSON.parse(text));
 
     if (!parsed.success) {
@@ -137,7 +182,7 @@ function readNodeVersionFiles(rootPath: string): NodeVersionFile[] {
 
     // La version es el primer renglon con contenido. Lo que va despues de # es un comentario.
     const value = text
-      .replace(/^﻿/, '')
+      .replace(/^\uFEFF/, '')
       .split(/\r?\n/)
       .map((line) => line.replace(/#.*/, '').trim())
       .find((line) => line !== '');
