@@ -1,7 +1,13 @@
 // Tests de las funciones para comparar versiones.
 
 import { describe, expect, it } from 'vitest';
-import { cleanVersion, majorOf, minVersionOf, satisfiesRange } from '../src/utils/semver.js';
+import {
+  cleanVersion,
+  majorOf,
+  minVersionOf,
+  satisfiesRange,
+  suggestedInstallVersion,
+} from '../src/utils/semver.js';
 
 describe('cleanVersion', () => {
   it('removes the leading v and spaces', () => {
@@ -56,6 +62,24 @@ describe('minVersionOf', () => {
 
   it('returns null for a range it does not understand', () => {
     expect(minVersionOf('lts/iron')).toBeNull();
+  });
+});
+
+describe('suggestedInstallVersion', () => {
+  it('suggests just the major when its latest release will fit', () => {
+    expect(suggestedInstallVersion('>=22.12')).toBe('22');
+    expect(suggestedInstallVersion('22')).toBe('22');
+    expect(suggestedInstallVersion('^20.11 || >=22')).toBe('20');
+  });
+
+  it('suggests the exact version when the latest of that major would not fit', () => {
+    expect(suggestedInstallVersion('>=18 <18.5')).toBe('18.0.0');
+    expect(suggestedInstallVersion('v22.12.0')).toBe('22.12.0');
+  });
+
+  it('returns null when the range does not point to a usable version', () => {
+    expect(suggestedInstallVersion('<22.5')).toBeNull();
+    expect(suggestedInstallVersion('lts/*')).toBeNull();
   });
 });
 
