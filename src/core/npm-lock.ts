@@ -44,7 +44,7 @@ export function npmInstallMatchesLock(rootPath: string): boolean | null {
 
 function readPackages(filePath: string): Record<string, LockEntry> | null {
   try {
-    const data: unknown = JSON.parse(readFileSync(filePath, 'utf8').replace(/^﻿/, ''));
+    const data: unknown = JSON.parse(readFileSync(filePath, 'utf8').replace(/^\uFEFF/, ''));
     if (typeof data === 'object' && data !== null && 'packages' in data) {
       const packages = (data as { packages: unknown }).packages;
       if (typeof packages === 'object' && packages !== null) {

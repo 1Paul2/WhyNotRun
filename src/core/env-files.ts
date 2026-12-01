@@ -20,7 +20,7 @@ export function readEnvNames(filePath: string): string[] | null {
   }
 
   const names = new Set<string>();
-  for (const line of text.replace(/^﻿/, '').split(/\r?\n/)) {
+  for (const line of text.replace(/^\uFEFF/, '').split(/\r?\n/)) {
     const match = ENV_LINE.exec(line);
     if (match) {
       names.add(match[1]!);

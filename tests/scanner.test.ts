@@ -84,7 +84,7 @@ describe('scanProject', () => {
   });
 
   it('reads a package.json saved with a BOM (common on Windows)', () => {
-    const root = createTempProject({ 'package.json': '﻿' + validPackageJson });
+    const root = createTempProject({ 'package.json': '\uFEFF' + validPackageJson });
     const ctx = scanProject(root);
 
     expect(ctx.packageJsonStatus).toBe('ok');

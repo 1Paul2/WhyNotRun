@@ -89,7 +89,7 @@ export function scanProject(projectPath: string): ProjectContext {
 // Los renglones de un archivo de texto, o null si no existe
 function readLines(filePath: string): string[] | null {
   try {
-    return readFileSync(filePath, 'utf8').replace(/^﻿/, '').split(/\r?\n/);
+    return readFileSync(filePath, 'utf8').replace(/^\uFEFF/, '').split(/\r?\n/);
   } catch {
     return null;
   }
@@ -144,7 +144,7 @@ function readPackageJson(filePath: string): { packageJson: PackageJson | null; p
   try {
     // Algunos editores de Windows (y PowerShell 5.1) guardan los archivos con una marca invisible
     // al principio llamada BOM. JSON.parse falla con ella, asi que la quitamos antes.
-    const text = readFileSync(filePath, 'utf8').replace(/^﻿/, '');
+    const text = readFileSync(filePath, 'utf8').replace(/^\uFEFF/, '');
     const parsed = packageJsonSchema.safeParse(JSON.parse(text));
 
     if (!parsed.success) {
@@ -170,7 +170,7 @@ function readNodeVersionFiles(rootPath: string): NodeVersionFile[] {
 
     // La version es el primer renglon con contenido. Lo que va despues de # es un comentario.
     const value = text
-      .replace(/^﻿/, '')
+      .replace(/^\uFEFF/, '')
       .split(/\r?\n/)
       .map((line) => line.replace(/#.*/, '').trim())
       .find((line) => line !== '');
