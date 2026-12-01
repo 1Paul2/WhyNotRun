@@ -3,6 +3,7 @@
 
 import type { Detector } from '../types/diagnostic.js';
 import { dependenciesDetector } from './dependencies.js';
+import { dockerDetector } from './docker.js';
 import { envDetector } from './env.js';
 import { gitDetector } from './git.js';
 import { lockfilesDetector } from './lockfiles.js';
@@ -21,5 +22,6 @@ export const allDetectors: Detector[] = [
   dependenciesDetector,
   envDetector,
   portsDetector,
+  dockerDetector,
   scriptsDetector,
 ];
