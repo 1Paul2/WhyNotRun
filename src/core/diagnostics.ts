@@ -11,7 +11,7 @@ export interface DiagnosticRun {
   summary: DiagnosticSummary;
 }
 
-const ISSUES_URL = 'https://github.com/1Paul2/WhyNotRun-/issues';
+const ISSUES_URL = 'https://github.com/1Paul2/whynotrun/issues';
 
 export async function runDiagnostics(ctx: ProjectContext, detectors: Detector[]): Promise<DiagnosticRun> {
   const diagnostics: Diagnostic[] = [];
