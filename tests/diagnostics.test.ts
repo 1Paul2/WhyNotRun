@@ -56,7 +56,7 @@ describe('runDiagnostics', () => {
       'env.missing',
     ]);
     expect(run.diagnostics[1]?.severity).toBe('warning');
-    expect(run.diagnostics[1]?.title).toContain('brokenDetector');
+    expect(run.diagnostics[1]?.title).toBe('One check could not run (broken)');
   });
 
   it('also handles async detectors that fail', async () => {

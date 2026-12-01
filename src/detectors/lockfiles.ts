@@ -44,6 +44,7 @@ export const lockfilesDetector = createLockfilesDetector();
 
 // Correccion - Poll: la evidencia empezaba con "Found:" y el reporte ya pone esa etiqueta,
 // asi que se veia "Found:    Found: package-lock.json...". Ahora es solo la lista.
+// Correccion - Poll: la explicacion usaba la palabra "lockfile" sin decir que es; ahora lo explica.
 function mixedLockfiles(ctx: ProjectContext, platform: NodeJS.Platform): Diagnostic {
   const found = ctx.lockfiles.map((l) => `${l} (${LOCKFILE_OWNER[l]})`).join(', ');
   const base = {
@@ -52,7 +53,7 @@ function mixedLockfiles(ctx: ProjectContext, platform: NodeJS.Platform): Diagnos
     title: 'Lockfiles from different package managers',
     evidence: found,
     explanation:
-      'Each package manager only reads its own lockfile, so people on the team can end up with different versions of the libraries. That causes "works on my machine" problems.',
+      'A lockfile (like package-lock.json) records the exact version of every library. Each package manager only reads its own, so people on the team can end up with different versions. That causes "works on my machine" problems.',
   };
 
   // Solo sugerimos que borrar si package.json dice claramente cual es el gestor correcto.

@@ -129,6 +129,7 @@ describe('package manager detector', () => {
     expect(results[0]?.severity).toBe('warning');
     expect(results[0]?.evidence).toBe('You have 8.15.0\npackage.json (packageManager) asks for 9.1.0');
     expect(results[0]?.commands).toEqual(['corepack enable']);
+    expect(results[0]?.explanation).toContain('main version of pnpm (for example 8 instead of 9)');
   });
 
   it('accepts a different minor version of the same major', () => {

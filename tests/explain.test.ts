@@ -49,7 +49,7 @@ describe('explainError', () => {
 
   it('gives a specific answer when node, git or pnpm are missing', () => {
     expect(first("'node' is not recognized as an internal or external command")?.title).toBe(
-      'node is not installed (or not in the PATH)',
+      'node is not installed, or the terminal cannot find it',
     );
     expect(first('bash: git: command not found')?.solution).toContain('winget install Git.Git');
     expect(first("'pnpm' is not recognized as an internal or external command")?.commands).toEqual(['corepack enable']);

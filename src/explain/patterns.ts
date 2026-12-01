@@ -100,14 +100,15 @@ const PATTERNS: ErrorPattern[] = [
 
       if (tool === 'node' || tool === 'npm' || tool === 'npx') {
         return {
-          title: `${tool} is not installed (or not in the PATH)`,
+          // Correccion - Poll: decia "not in the PATH" (jerga); ahora lo dice en palabras simples
+          title: `${tool} is not installed, or the terminal cannot find it`,
           explanation: 'The terminal cannot find Node.js. npm and npx come with it.',
           solution: 'Install Node.js from https://nodejs.org (the LTS version), then close and open the terminal again.',
         };
       }
       if (tool === 'git') {
         return {
-          title: 'git is not installed (or not in the PATH)',
+          title: 'git is not installed, or the terminal cannot find it',
           explanation: 'The terminal cannot find Git.',
           solution: 'Install Git, then close and open the terminal again. On Windows: winget install Git.Git',
         };
@@ -134,7 +135,8 @@ const PATTERNS: ErrorPattern[] = [
     id: 'explain.require-esm',
     match: /ERR_REQUIRE_ESM/,
     explain: () => ({
-      title: 'require() of an ES module (ERR_REQUIRE_ESM)',
+      // Correccion - Poll: el titulo hablaba de "ES module" (jerga); ahora dice que pasa
+      title: 'A library only works with import, not require() (ERR_REQUIRE_ESM)',
       explanation:
         'The code uses require() to load a library that only works with import. Many libraries (like chalk 5 or node-fetch 3) changed to this newer format.',
       solution:
