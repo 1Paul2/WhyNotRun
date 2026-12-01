@@ -16,6 +16,7 @@ const ctx: ProjectContext = {
   hasDocker: false,
   hasEnvExample: false,
   hasNodeModules: false,
+  missingDependencies: [],
 };
 
 // Detectores de mentira para probar el motor

@@ -18,6 +18,7 @@ const ctx: ProjectContext = {
   hasDocker: false,
   hasEnvExample: false,
   hasNodeModules: false,
+  missingDependencies: [],
 };
 
 // `git config <clave>` termina con codigo 1 cuando la clave no esta configurada
