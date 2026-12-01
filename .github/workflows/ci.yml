@@ -1,0 +1,48 @@
+# Integracion continua: en cada push a main o dev, y en cada pull request, GitHub instala el
+# proyecto, lo compila y corre los tests en Windows, Linux y macOS, con Node 22 y Node 24.
+# Asi sabemos que whynotrun funciona en todos esos sistemas, no solo en la maquina de quien programa.
+
+name: CI
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+
+# Si llega un push nuevo a la misma rama, se cancela la revision anterior (ya no sirve)
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.os }} / Node ${{ matrix.node }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      # Si falla en un sistema, igual seguimos con los demas para ver todos los problemas juntos
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+        node: [22, 24]
+
+    steps:
+      - name: Download the code
+        uses: actions/checkout@v4
+
+      - name: Install Node.js ${{ matrix.node }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Test
+        run: npm test
