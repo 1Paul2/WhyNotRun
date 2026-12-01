@@ -6,7 +6,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Command } from 'commander';
 import { runDiagnostics } from '../core/diagnostics.js';
-import { exitCodeFor, printReport } from '../core/report.js';
+import { exitCodeFor, printReport, toJsonReport } from '../core/report.js';
 import { scanProject } from '../core/scanner.js';
 import { allDetectors } from '../detectors/index.js';
 
@@ -28,12 +28,18 @@ program
   .command('doctor', { isDefault: true })
   .description('Check the project and your environment for problems (default command)')
   .option('-p, --path <dir>', 'folder of the project to check', process.cwd())
-  .action(async (options: { path: string }) => {
+  .option('--json', 'print the result as JSON (for CI and other tools)')
+  .action(async (options: { path: string; json?: boolean }) => {
     // resolve() convierte rutas relativas (./app) en absolutas (C:\...\app)
     const projectPath = resolve(options.path);
 
     if (!existsSync(projectPath) || !statSync(projectPath).isDirectory()) {
-      console.error(`✖ Folder not found: ${projectPath}`);
+      if (options.json) {
+        // Con --json, tambien el error sale como JSON, para que el otro programa lo pueda leer
+        console.log(JSON.stringify({ tool: 'whynotrun', version, path: projectPath, ok: false, error: 'Folder not found' }, null, 2));
+      } else {
+        console.error(`✖ Folder not found: ${projectPath}`);
+      }
       process.exitCode = 1;
       return;
     }
@@ -41,7 +47,11 @@ program
     // El recorrido completo: leer la carpeta → correr los chequeos → mostrar el reporte
     const ctx = scanProject(projectPath);
     const run = await runDiagnostics(ctx, allDetectors);
-    printReport(ctx.rootPath, run);
+    if (options.json) {
+      console.log(JSON.stringify(toJsonReport(ctx.rootPath, run, version), null, 2));
+    } else {
+      printReport(ctx.rootPath, run);
+    }
 
     // 1 si hubo errores, para que la integracion continua (u otro programa) sepa que algo fallo
     process.exitCode = exitCodeFor(run.summary);

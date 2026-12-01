@@ -70,15 +70,24 @@ describe('secrets never appear', () => {
     expectNoSecrets(JSON.stringify(run));
   });
 
-  it('in the text the CLI prints', () => {
+  function runCli(extraArgs: string[] = []) {
     const cliEntry = fileURLToPath(new URL('../src/cli/index.ts', import.meta.url));
     const tsxLoader = pathToFileURL(createRequire(import.meta.url).resolve('tsx')).href;
-    const result = spawnSync(process.execPath, ['--import', tsxLoader, cliEntry, 'doctor', '--path', projectWithSecrets()], {
-      encoding: 'utf8',
-      timeout: 30_000,
-    });
+    const args = ['--import', tsxLoader, cliEntry, 'doctor', '--path', projectWithSecrets(), ...extraArgs];
+    return spawnSync(process.execPath, args, { encoding: 'utf8', timeout: 30_000 });
+  }
+
+  it('in the text the CLI prints', () => {
+    const result = runCli();
 
     expect(result.stdout).toContain('.env is missing MISSING_ONE'); // la herramienta corrio de verdad
+    expectNoSecrets(result.stdout + result.stderr);
+  });
+
+  it('in the JSON output (--json)', () => {
+    const result = runCli(['--json']);
+
+    expect(JSON.parse(result.stdout).diagnostics.length).toBeGreaterThan(0); // la herramienta corrio de verdad
     expectNoSecrets(result.stdout + result.stderr);
   });
 });
