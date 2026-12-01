@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-labelledby="title">
+  <title id="title">whynotrun logo: a terminal window with a heartbeat line</title>
+  <!-- Ventana de terminal (fondo oscuro propio: se ve bien con tema claro y oscuro) -->
+  <rect x="4" y="12" width="120" height="104" rx="18" fill="#0f172a"/>
+  <rect x="4" y="12" width="120" height="104" rx="18" fill="none" stroke="#334155" stroke-width="2"/>
+  <!-- Los tres puntos de la barra de la ventana -->
+  <circle cx="24" cy="30" r="5" fill="#ef4444"/>
+  <circle cx="40" cy="30" r="5" fill="#f59e0b"/>
+  <circle cx="56" cy="30" r="5" fill="#22c55e"/>
+  <!-- Linea de pulso: el "chequeo medico" del proyecto -->
+  <polyline points="16,78 38,78 48,58 60,98 72,64 81,78 112,78" fill="none" stroke="#22c55e" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
