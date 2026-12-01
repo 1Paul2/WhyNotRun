@@ -4,7 +4,7 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { z } from 'zod';
-import { readEnvNames } from './env-files.js';
+import { readEnvNames, readPortValue } from './env-files.js';
 import { findEnvUsages } from './env-usages.js';
 import { detectFrameworks } from './frameworks.js';
 import { npmInstallMatchesLock } from './npm-lock.js';
@@ -78,12 +78,23 @@ export function scanProject(projectPath: string): ProjectContext {
     envExample: readEnvFiles(rootPath, ENV_EXAMPLE_FILES)[0] ?? null,
     envFiles: readEnvFiles(rootPath, ENV_FILES),
     envUsages: findEnvUsages(rootPath),
+    envPort: readEnvPort(rootPath),
     hasNodeModules,
     missingDependencies: hasNodeModules ? findMissingDependencies(rootPath, packageJson) : [],
     lockfileTimes: modifiedTimes(rootPath, LOCKFILES),
     installMarkerTimes: hasNodeModules ? modifiedTimes(join(rootPath, 'node_modules'), INSTALL_MARKERS) : {},
     npmInstallMatchesLock: hasNodeModules ? npmInstallMatchesLock(rootPath) : null,
   };
+}
+
+// El PORT de los .env. Se revisan del mas especifico al mas general, como hacen Vite y Next.js:
+// si .env.local dice un puerto y .env otro, gana .env.local.
+function readEnvPort(rootPath: string): number | null {
+  for (const file of [...ENV_FILES].reverse()) {
+    const port = readPortValue(join(rootPath, file));
+    if (port !== null) return port;
+  }
+  return null;
 }
 
 // Los renglones de un archivo de texto, o null si no existe

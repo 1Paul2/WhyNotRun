@@ -20,6 +20,7 @@ export function fakeContext(overrides: Partial<ProjectContext> = {}): ProjectCon
     envExample: null,
     envFiles: [],
     envUsages: [],
+    envPort: null,
     hasNodeModules: false,
     missingDependencies: [],
     lockfileTimes: {},
