@@ -15,8 +15,8 @@ export interface PackageManagerInfo {
   source: string; // de donde lo sacamos: 'package.json (packageManager)', un lockfile o 'default'
 }
 
-// Que gestor crea cada lockfile
-const LOCKFILE_OWNER: Record<Lockfile, PackageManagerName> = {
+// Que gestor crea cada lockfile (lo usa tambien el detector de lockfiles)
+export const LOCKFILE_OWNER: Record<Lockfile, PackageManagerName> = {
   'package-lock.json': 'npm',
   'npm-shrinkwrap.json': 'npm',
   'yarn.lock': 'yarn',
