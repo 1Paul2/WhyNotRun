@@ -11,7 +11,34 @@ import { isIgnored } from '../utils/gitignore.js';
 
 const MAX_NAMES_SHOWN = 5;
 
-export function createEnvDetector(platform: NodeJS.Platform = process.platform): Detector {
+// Variables que el sistema, Node, Vite o Next.js ya definen solos: no hace falta ponerlas en .env
+const BUILT_IN = new Set([
+  'NODE_ENV',
+  'MODE',
+  'DEV',
+  'PROD',
+  'SSR',
+  'BASE_URL',
+  'CI',
+  'PATH',
+  'HOME',
+  'PWD',
+  'USERPROFILE',
+  'APPDATA',
+  'TEMP',
+  'TMP',
+  'NEXT_RUNTIME',
+  'VERCEL',
+  'VERCEL_ENV',
+  'VERCEL_URL',
+]);
+
+// systemEnvNames: nombres (solo nombres) de las variables que ya existen en la terminal de la persona.
+// Si una variable esta definida ahi, el proyecto la va a encontrar aunque no este en ningun .env.
+export function createEnvDetector(
+  platform: NodeJS.Platform = process.platform,
+  systemEnvNames: string[] = Object.keys(process.env),
+): Detector {
   return function envDetector(ctx: ProjectContext): Diagnostic[] {
     const results: Diagnostic[] = [];
 
@@ -25,7 +52,46 @@ export function createEnvDetector(platform: NodeJS.Platform = process.platform):
     if (comparison) {
       results.push(comparison);
     }
+
+    const undefinedInCode = usedButNotDefined(ctx, platform, systemEnvNames);
+    if (undefinedInCode) {
+      results.push(undefinedInCode);
+    }
     return results;
+  };
+}
+
+// Variables que el codigo usa pero que no estan en ningun .env, ni en el ejemplo, ni en la terminal
+function usedButNotDefined(ctx: ProjectContext, platform: NodeJS.Platform, systemEnvNames: string[]): Diagnostic | null {
+  // En Windows los nombres de variables no distinguen mayusculas (Path y PATH son la misma)
+  const normalize = (name: string) => (platform === 'win32' ? name.toUpperCase() : name);
+
+  const known = new Set(
+    [
+      ...ctx.envFiles.flatMap((f) => f.names),
+      ...(ctx.envExample?.names ?? []),
+      ...systemEnvNames,
+      ...BUILT_IN,
+    ].map(normalize),
+  );
+  const unknown = ctx.envUsages.filter((name) => !known.has(normalize(name)) && !name.startsWith('npm_'));
+  if (unknown.length === 0) {
+    return null;
+  }
+
+  const shown = unknown.slice(0, MAX_NAMES_SHOWN).join(', ');
+  const rest = unknown.length - MAX_NAMES_SHOWN;
+  return {
+    id: 'env.used-not-defined',
+    severity: 'info',
+    title:
+      unknown.length === 1
+        ? `The code uses ${unknown[0]}, but it is not in any .env file`
+        : `The code uses ${unknown.length} variables that are not in any .env file`,
+    evidence: `Not defined: ${rest > 0 ? `${shown} and ${rest} more` : shown}`,
+    explanation:
+      'The code reads them with process.env or import.meta.env. If the code has no default value for them, they will be "undefined" and the app may fail.',
+    solution: 'Check whether the app needs them. If it does, add them to .env (and to .env.example, so your team knows).',
   };
 }
 

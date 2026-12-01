@@ -72,6 +72,7 @@ export interface ProjectContext {
   hasEnvExample: boolean; // existe .env.example o .env.template
   envExample: EnvFileNames | null; // el archivo de ejemplo (.env.example, .env.template o .env.sample)
   envFiles: EnvFileNames[]; // los .env con valores reales que existan (.env, .env.local, ...)
+  envUsages: string[]; // nombres usados en el codigo con process.env.X o import.meta.env.X
   hasNodeModules: boolean; // existe node_modules (se corrio npm install)
   // Dependencias de package.json que no estan en node_modules (vacio si node_modules no existe)
   missingDependencies: string[];

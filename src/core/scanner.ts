@@ -5,6 +5,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { z } from 'zod';
 import { readEnvNames } from './env-files.js';
+import { findEnvUsages } from './env-usages.js';
 import { detectFrameworks } from './frameworks.js';
 import type {
   EnvFileNames,
@@ -75,6 +76,7 @@ export function scanProject(projectPath: string): ProjectContext {
     hasEnvExample: ENV_EXAMPLE_FILES.some(has),
     envExample: readEnvFiles(rootPath, ENV_EXAMPLE_FILES)[0] ?? null,
     envFiles: readEnvFiles(rootPath, ENV_FILES),
+    envUsages: findEnvUsages(rootPath),
     hasNodeModules,
     missingDependencies: hasNodeModules ? findMissingDependencies(rootPath, packageJson) : [],
     lockfileTimes: modifiedTimes(rootPath, LOCKFILES),
