@@ -43,6 +43,14 @@ describe('runCommand', () => {
     expect(result.ok).toBe(true);
   });
 
+  it('adds the extra environment variables given with env', () => {
+    const result = runCommand('node', ['-p', 'process.env.WHYNOTRUN_TEST_VAR'], {
+      env: { WHYNOTRUN_TEST_VAR: 'hello' },
+    });
+
+    expect(result.stdout).toBe('hello');
+  });
+
   it('stops a command that takes too long', () => {
     const start = Date.now();
     const result = runCommand('node', ['sleep.js'], { cwd: scriptsDir, timeoutMs: 500 });

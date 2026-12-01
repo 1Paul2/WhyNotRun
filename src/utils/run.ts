@@ -15,6 +15,8 @@ export interface RunResult {
 export interface RunOptions {
   cwd?: string; // carpeta donde se ejecuta (ej: la del proyecto, para `git status`)
   timeoutMs?: number; // tiempo maximo antes de cortarlo
+  // Variables de entorno extra, que se suman a las de la persona (ej: { COREPACK_ENABLE_NETWORK: '0' })
+  env?: Record<string, string>;
 }
 
 // Cualquier funcion con la misma forma que runCommand. Los detectores la reciben como parametro
@@ -76,6 +78,8 @@ function existsOnWindows(command: string): boolean {
 function spawnOptions(options: RunOptions) {
   return {
     cwd: options.cwd,
+    // Si no se pide nada extra, undefined hace que se usen las variables de la persona tal cual
+    env: options.env ? { ...process.env, ...options.env } : undefined,
     timeout: options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
     encoding: 'utf8' as const,
     // 'ignore' en la entrada: si un comando pidiera escribir algo, no se queda esperando para siempre
