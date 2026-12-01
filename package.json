@@ -1,24 +1,25 @@
 {
   "name": "whynotrun",
   "version": "0.1.0",
-  "description": "Find out why your project won't run — and how to fix it.",
+  "description": "Find out why your project won't run, and how to fix it.",
   "scripts": {
     "test": "vitest run",
     "dev": "tsx src/cli/index.ts",
-    "build": "tsc"
+    "build": "tsc",
+    "clean": "node -e \"require('fs').rmSync('dist', { recursive: true, force: true })\"",
+    "prepublishOnly": "npm run clean && npm run build && npm test"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/1Paul2/WhyNotRun-.git"
+    "url": "git+https://github.com/1Paul2/whynotrun.git"
   },
-  "keywords": [],
-  "author": "",
+  "author": "Poll Garro Vargas",
   "license": "MIT",
   "type": "module",
   "bugs": {
-    "url": "https://github.com/1Paul2/WhyNotRun-/issues"
+    "url": "https://github.com/1Paul2/whynotrun/issues"
   },
-  "homepage": "https://github.com/1Paul2/WhyNotRun-#readme",
+  "homepage": "https://github.com/1Paul2/whynotrun#readme",
   "dependencies": {
     "chalk": "^6.0.1",
     "commander": "^15.1.0",
@@ -37,5 +38,20 @@
   },
   "engines": {
     "node": ">=22.12"
-  }
+  },
+  "files": [
+    "dist"
+  ],
+  "keywords": [
+    "cli",
+    "doctor",
+    "diagnostics",
+    "troubleshooting",
+    "nodejs",
+    "developer-tools",
+    "onboarding",
+    "dotenv",
+    "environment",
+    "windows"
+  ]
 }
