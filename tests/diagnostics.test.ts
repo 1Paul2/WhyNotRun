@@ -4,20 +4,10 @@ import { describe, expect, it } from 'vitest';
 import { runDiagnostics } from '../src/core/diagnostics.js';
 import type { Detector } from '../src/types/diagnostic.js';
 import type { ProjectContext } from '../src/types/project-context.js';
+import { fakeContext } from './helpers/context.js';
 
 // Una "foto" de proyecto inventada: el motor no la mira, solo se la pasa a los detectores
-const ctx: ProjectContext = {
-  rootPath: '/fake/project',
-  packageJson: null,
-  packageJsonStatus: 'missing',
-  lockfiles: [],
-  nodeVersionFiles: [],
-  hasGit: false,
-  hasDocker: false,
-  hasEnvExample: false,
-  hasNodeModules: false,
-  missingDependencies: [],
-};
+const ctx = fakeContext();
 
 // Detectores de mentira para probar el motor
 const nodeOk: Detector = () => [{ id: 'node.ok', severity: 'ok', title: 'Node.js 24.0.0' }];
