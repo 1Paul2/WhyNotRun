@@ -8,6 +8,7 @@ import { gitDetector } from './git.js';
 import { lockfilesDetector } from './lockfiles.js';
 import { nodeDetector } from './node.js';
 import { packageManagerDetector } from './package-manager.js';
+import { portsDetector } from './ports.js';
 import { scriptsDetector } from './scripts.js';
 
 // El orden sigue lo que haria una persona: primero las herramientas (Node, Git, el gestor),
@@ -19,5 +20,6 @@ export const allDetectors: Detector[] = [
   lockfilesDetector,
   dependenciesDetector,
   envDetector,
+  portsDetector,
   scriptsDetector,
 ];
