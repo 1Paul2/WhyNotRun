@@ -18,6 +18,8 @@ export function fakeContext(overrides: Partial<ProjectContext> = {}): ProjectCon
     hasEnvExample: false,
     hasNodeModules: false,
     missingDependencies: [],
+    lockfileTimes: {},
+    installMarkerTimes: {},
     ...overrides,
   };
 }

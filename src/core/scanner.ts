@@ -6,6 +6,7 @@ import { join, resolve } from 'node:path';
 import { z } from 'zod';
 import { detectFrameworks } from './frameworks.js';
 import type {
+  InstallMarker,
   Lockfile,
   NodeVersionFile,
   NodeVersionFileName,
@@ -68,7 +69,24 @@ export function scanProject(projectPath: string): ProjectContext {
     hasEnvExample: ENV_EXAMPLE_FILES.some(has),
     hasNodeModules,
     missingDependencies: hasNodeModules ? findMissingDependencies(rootPath, packageJson) : [],
+    lockfileTimes: modifiedTimes(rootPath, LOCKFILES),
+    installMarkerTimes: hasNodeModules ? modifiedTimes(join(rootPath, 'node_modules'), INSTALL_MARKERS) : {},
   };
+}
+
+const INSTALL_MARKERS: InstallMarker[] = ['.package-lock.json', '.modules.yaml', '.yarn-integrity', '.yarn-state.yml'];
+
+// Devuelve { archivo: fecha } solo para los archivos que existen en la carpeta
+function modifiedTimes<T extends string>(folder: string, files: T[]): Partial<Record<T, number>> {
+  const times: Partial<Record<T, number>> = {};
+  for (const file of files) {
+    try {
+      times[file] = statSync(join(folder, file)).mtimeMs;
+    } catch {
+      // no existe: no lo anotamos
+    }
+  }
+  return times;
 }
 
 // Nombres validos de paquetes de npm: 'react', 'lodash.merge' o con scope '@types/node'.
