@@ -56,7 +56,7 @@ describe('formatReport', () => {
         '   Found:    You have 18.19.0, project needs >=22',
         'ℹ Start the app with: npm run dev',
         '',
-        '1 error, 1 warning. Fix them and run whynotrun again.',
+        '1 error, 1 warning. Fix them and run: whynotrun verify',
       ].join('\n'),
     );
   });
@@ -92,7 +92,7 @@ describe('formatReport', () => {
     const oneWarning = formatReport(ROOT, runOf([{ id: 'a', severity: 'warning', title: 'A' }]), { color: false });
 
     expect(twoErrors).toContain('2 errors. Fix them');
-    expect(oneWarning).toContain('1 warning. Fix it and run whynotrun again.');
+    expect(oneWarning).toContain('1 warning. Fix it and run: whynotrun verify');
     expect(allGood).toContain('All good: 2 checks passed.');
   });
 
