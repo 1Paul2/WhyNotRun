@@ -30,11 +30,20 @@ export type Lockfile =
   | 'bun.lock' // bun (formato de texto, actual)
   | 'bun.lockb'; // bun (formato binario, anterior)
 
+// Archivos donde un proyecto indica que version de Node usa el equipo (los lee nvm y otras herramientas)
+export type NodeVersionFileName = '.nvmrc' | '.node-version';
+
+export interface NodeVersionFile {
+  file: NodeVersionFileName;
+  value: string; // lo que dice el archivo, ej: '22', 'v22.12.0' o 'lts/*'
+}
+
 export interface ProjectContext {
   rootPath: string; // ruta absoluta de la carpeta analizada
   packageJson: PackageJson | null; // null si no existe o esta roto
   packageJsonStatus: PackageJsonStatus;
   lockfiles: Lockfile[]; // los lockfiles encontrados (puede haber ninguno o varios)
+  nodeVersionFiles: NodeVersionFile[]; // .nvmrc y .node-version que existan (y no esten vacios)
   hasGit: boolean; // existe la carpeta .git
   hasDocker: boolean; // existe un Dockerfile o un archivo de docker compose
   hasEnvExample: boolean; // existe .env.example o .env.template

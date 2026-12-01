@@ -4,7 +4,14 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { z } from 'zod';
-import type { Lockfile, PackageJson, PackageJsonStatus, ProjectContext } from '../types/project-context.js';
+import type {
+  Lockfile,
+  NodeVersionFile,
+  NodeVersionFileName,
+  PackageJson,
+  PackageJsonStatus,
+  ProjectContext,
+} from '../types/project-context.js';
 
 // Zod revisa que package.json tenga la forma esperada: por ejemplo, que "scripts" sea un objeto
 // de textos y no un numero. Los campos que no nos interesan (private, workspaces, etc.) se ignoran.
@@ -35,6 +42,11 @@ const DOCKER_FILES = ['Dockerfile', 'compose.yaml', 'compose.yml', 'docker-compo
 
 const ENV_EXAMPLE_FILES = ['.env.example', '.env.template', '.env.sample'];
 
+const NODE_VERSION_FILES: NodeVersionFileName[] = ['.nvmrc', '.node-version'];
+
+// Largo maximo que guardamos de un .nvmrc: una version nunca es mas larga
+const MAX_VERSION_TEXT = 50;
+
 export function scanProject(projectPath: string): ProjectContext {
   const rootPath = resolve(projectPath);
   const has = (name: string) => existsSync(join(rootPath, name));
@@ -46,6 +58,7 @@ export function scanProject(projectPath: string): ProjectContext {
     packageJson,
     packageJsonStatus,
     lockfiles: LOCKFILES.filter(has),
+    nodeVersionFiles: readNodeVersionFiles(rootPath),
     // .git normalmente es una carpeta, pero en submodulos y worktrees es un archivo: ambos cuentan
     hasGit: has('.git'),
     hasDocker: DOCKER_FILES.some(has),
@@ -73,6 +86,36 @@ function readPackageJson(filePath: string): { packageJson: PackageJson | null; p
     // JSON mal escrito (una coma de mas, comillas que faltan) o archivo que no se pudo leer
     return { packageJson: null, packageJsonStatus: 'invalid' };
   }
+}
+
+function readNodeVersionFiles(rootPath: string): NodeVersionFile[] {
+  const found: NodeVersionFile[] = [];
+
+  for (const file of NODE_VERSION_FILES) {
+    let text: string;
+    try {
+      text = readFileSync(join(rootPath, file), 'utf8');
+    } catch {
+      continue; // no existe o no se pudo leer: lo salteamos
+    }
+
+    // La version es el primer renglon con contenido. Lo que va despues de # es un comentario.
+    const value = text
+      .replace(/^﻿/, '')
+      .split(/\r?\n/)
+      .map((line) => line.replace(/#.*/, '').trim())
+      .find((line) => line !== '');
+
+    if (value) {
+      // El archivo viene del proyecto (no confiable) y despues se muestra en pantalla:
+      // dejamos solo caracteres visibles comunes y cortamos el largo.
+      const safeValue = value.replace(/[^\x20-\x7E]/g, '').slice(0, MAX_VERSION_TEXT);
+      if (safeValue) {
+        found.push({ file, value: safeValue });
+      }
+    }
+  }
+  return found;
 }
 
 function isDirectory(path: string): boolean {

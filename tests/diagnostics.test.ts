@@ -11,6 +11,7 @@ const ctx: ProjectContext = {
   packageJson: null,
   packageJsonStatus: 'missing',
   lockfiles: [],
+  nodeVersionFiles: [],
   hasGit: false,
   hasDocker: false,
   hasEnvExample: false,

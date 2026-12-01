@@ -24,6 +24,7 @@ describe('scanProject', () => {
     expect(ctx.packageJson).toBeNull();
     expect(ctx.packageJsonStatus).toBe('missing');
     expect(ctx.lockfiles).toEqual([]);
+    expect(ctx.nodeVersionFiles).toEqual([]);
     expect(ctx.hasGit).toBe(false);
     expect(ctx.hasDocker).toBe(false);
     expect(ctx.hasEnvExample).toBe(false);
@@ -93,6 +94,27 @@ describe('scanProject', () => {
     const root = createTempProject({ node_modules: 'not a folder' });
 
     expect(scanProject(root).hasNodeModules).toBe(false);
+  });
+
+  it('reads the Node.js version from .nvmrc and .node-version', () => {
+    const root = createTempProject({
+      '.nvmrc': '# version del equipo\r\n\r\nv22.12.0  # LTS\r\n',
+      '.node-version': '22\n',
+    });
+
+    expect(scanProject(root).nodeVersionFiles).toEqual([
+      { file: '.nvmrc', value: 'v22.12.0' },
+      { file: '.node-version', value: '22' },
+    ]);
+  });
+
+  it('ignores empty version files and strips characters that are not plain text', () => {
+    const root = createTempProject({
+      '.nvmrc': '\n# solo un comentario\n',
+      '.node-version': '\u001b[31m22\u0007', // codigos de terminal que podrian alterar la pantalla
+    });
+
+    expect(scanProject(root).nodeVersionFiles).toEqual([{ file: '.node-version', value: '[31m22' }]);
   });
 
   it('turns a relative path into an absolute one', () => {
