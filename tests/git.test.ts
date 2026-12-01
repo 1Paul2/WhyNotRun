@@ -4,22 +4,11 @@
 import { describe, expect, it } from 'vitest';
 import { createGitDetector } from '../src/detectors/git.js';
 import type { Diagnostic } from '../src/types/diagnostic.js';
-import type { ProjectContext } from '../src/types/project-context.js';
 import type { RunResult } from '../src/utils/run.js';
+import { fakeContext } from './helpers/context.js';
 import { failed, fakeRun, ok } from './helpers/fake-run.js';
 
-const ctx: ProjectContext = {
-  rootPath: 'C:\\Users\\poll\\mi app',
-  packageJson: null,
-  packageJsonStatus: 'missing',
-  lockfiles: [],
-  nodeVersionFiles: [],
-  hasGit: true,
-  hasDocker: false,
-  hasEnvExample: false,
-  hasNodeModules: false,
-  missingDependencies: [],
-};
+const ctx = fakeContext({ hasGit: true });
 
 // `git config <clave>` termina con codigo 1 cuando la clave no esta configurada
 const unset = failed(1);

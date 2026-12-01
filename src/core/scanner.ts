@@ -4,6 +4,7 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { z } from 'zod';
+import { detectFrameworks } from './frameworks.js';
 import type {
   Lockfile,
   NodeVersionFile,
@@ -60,6 +61,7 @@ export function scanProject(projectPath: string): ProjectContext {
     packageJsonStatus,
     lockfiles: LOCKFILES.filter(has),
     nodeVersionFiles: readNodeVersionFiles(rootPath),
+    frameworks: detectFrameworks(packageJson),
     // .git normalmente es una carpeta, pero en submodulos y worktrees es un archivo: ambos cuentan
     hasGit: has('.git'),
     hasDocker: DOCKER_FILES.some(has),

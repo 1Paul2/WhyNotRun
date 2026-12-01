@@ -30,6 +30,13 @@ export type Lockfile =
   | 'bun.lock' // bun (formato de texto, actual)
   | 'bun.lockb'; // bun (formato binario, anterior)
 
+// Frameworks que reconocemos por las dependencias del proyecto
+// - 'nextjs':     Next.js (aplicaciones React con servidor)
+// - 'vite-react': React con Vite como herramienta de desarrollo
+// - 'vite':       Vite con otra libreria (Vue, Svelte) o sin ninguna
+// - 'express':    servidor web con Express
+export type FrameworkId = 'nextjs' | 'vite-react' | 'vite' | 'express';
+
 // Archivos donde un proyecto indica que version de Node usa el equipo (los lee nvm y otras herramientas)
 export type NodeVersionFileName = '.nvmrc' | '.node-version';
 
@@ -44,6 +51,7 @@ export interface ProjectContext {
   packageJsonStatus: PackageJsonStatus;
   lockfiles: Lockfile[]; // los lockfiles encontrados (puede haber ninguno o varios)
   nodeVersionFiles: NodeVersionFile[]; // .nvmrc y .node-version que existan (y no esten vacios)
+  frameworks: FrameworkId[]; // puede haber varios (ej: Express + React con Vite) o ninguno
   hasGit: boolean; // existe la carpeta .git
   hasDocker: boolean; // existe un Dockerfile o un archivo de docker compose
   hasEnvExample: boolean; // existe .env.example o .env.template
