@@ -4,9 +4,18 @@
 import type { Detector } from '../types/diagnostic.js';
 import { dependenciesDetector } from './dependencies.js';
 import { gitDetector } from './git.js';
+import { lockfilesDetector } from './lockfiles.js';
 import { nodeDetector } from './node.js';
 import { packageManagerDetector } from './package-manager.js';
+import { scriptsDetector } from './scripts.js';
 
 // El orden sigue lo que haria una persona: primero las herramientas (Node, Git, el gestor),
-// despues el proyecto en si (sus dependencias)
-export const allDetectors: Detector[] = [nodeDetector, gitDetector, packageManagerDetector, dependenciesDetector];
+// despues el proyecto en si (lockfiles y dependencias) y al final como arrancarlo
+export const allDetectors: Detector[] = [
+  nodeDetector,
+  gitDetector,
+  packageManagerDetector,
+  lockfilesDetector,
+  dependenciesDetector,
+  scriptsDetector,
+];

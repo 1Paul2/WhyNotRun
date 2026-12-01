@@ -42,13 +42,15 @@ export function createLockfilesDetector(platform: NodeJS.Platform = process.plat
 // El detector listo para usar, con el sistema operativo real
 export const lockfilesDetector = createLockfilesDetector();
 
+// Correccion - Poll: la evidencia empezaba con "Found:" y el reporte ya pone esa etiqueta,
+// asi que se veia "Found:    Found: package-lock.json...". Ahora es solo la lista.
 function mixedLockfiles(ctx: ProjectContext, platform: NodeJS.Platform): Diagnostic {
   const found = ctx.lockfiles.map((l) => `${l} (${LOCKFILE_OWNER[l]})`).join(', ');
   const base = {
     id: 'lockfiles.mixed',
     severity: 'warning' as const,
     title: 'Lockfiles from different package managers',
-    evidence: `Found: ${found}`,
+    evidence: found,
     explanation:
       'Each package manager only reads its own lockfile, so people on the team can end up with different versions of the libraries. That causes "works on my machine" problems.',
   };
