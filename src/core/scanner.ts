@@ -4,8 +4,10 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { z } from 'zod';
+import { readEnvNames } from './env-files.js';
 import { detectFrameworks } from './frameworks.js';
 import type {
+  EnvFileNames,
   InstallMarker,
   Lockfile,
   NodeVersionFile,
@@ -44,6 +46,9 @@ const DOCKER_FILES = ['Dockerfile', 'compose.yaml', 'compose.yml', 'docker-compo
 
 const ENV_EXAMPLE_FILES = ['.env.example', '.env.template', '.env.sample'];
 
+// Archivos con los valores reales. Vite y Next.js leen tambien .env.local y los de "development".
+const ENV_FILES = ['.env', '.env.local', '.env.development', '.env.development.local'];
+
 const NODE_VERSION_FILES: NodeVersionFileName[] = ['.nvmrc', '.node-version'];
 
 // Largo maximo que guardamos de un .nvmrc: una version nunca es mas larga
@@ -67,6 +72,8 @@ export function scanProject(projectPath: string): ProjectContext {
     hasGit: has('.git'),
     hasDocker: DOCKER_FILES.some(has),
     hasEnvExample: ENV_EXAMPLE_FILES.some(has),
+    envExample: readEnvFiles(rootPath, ENV_EXAMPLE_FILES)[0] ?? null,
+    envFiles: readEnvFiles(rootPath, ENV_FILES),
     hasNodeModules,
     missingDependencies: hasNodeModules ? findMissingDependencies(rootPath, packageJson) : [],
     lockfileTimes: modifiedTimes(rootPath, LOCKFILES),
@@ -74,7 +81,19 @@ export function scanProject(projectPath: string): ProjectContext {
   };
 }
 
-const INSTALL_MARKERS: InstallMarker[] = ['.package-lock.json', '.modules.yaml', '.yarn-integrity', '.yarn-state.yml'];
+// Lee los nombres (nunca los valores) de cada archivo que exista
+function readEnvFiles(rootPath: string, files: string[]): EnvFileNames[] {
+  const found: EnvFileNames[] = [];
+  for (const file of files) {
+    const names = readEnvNames(join(rootPath, file));
+    if (names) {
+      found.push({ file, names });
+    }
+  }
+  return found;
+}
+
+const INSTALL_MARKERS: InstallMarker[] =['.package-lock.json', '.modules.yaml', '.yarn-integrity', '.yarn-state.yml'];
 
 // Devuelve { archivo: fecha } solo para los archivos que existen en la carpeta
 function modifiedTimes<T extends string>(folder: string, files: T[]): Partial<Record<T, number>> {

@@ -16,6 +16,8 @@ export function fakeContext(overrides: Partial<ProjectContext> = {}): ProjectCon
     hasGit: false,
     hasDocker: false,
     hasEnvExample: false,
+    envExample: null,
+    envFiles: [],
     hasNodeModules: false,
     missingDependencies: [],
     lockfileTimes: {},
