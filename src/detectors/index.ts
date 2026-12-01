@@ -3,6 +3,7 @@
 
 import type { Detector } from '../types/diagnostic.js';
 import { dependenciesDetector } from './dependencies.js';
+import { envDetector } from './env.js';
 import { gitDetector } from './git.js';
 import { lockfilesDetector } from './lockfiles.js';
 import { nodeDetector } from './node.js';
@@ -17,5 +18,6 @@ export const allDetectors: Detector[] = [
   packageManagerDetector,
   lockfilesDetector,
   dependenciesDetector,
+  envDetector,
   scriptsDetector,
 ];

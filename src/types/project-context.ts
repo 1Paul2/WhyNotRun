@@ -45,6 +45,12 @@ export type InstallMarker =
   | '.yarn-integrity' // yarn 1
   | '.yarn-state.yml'; // yarn 2 en adelante
 
+// Un archivo de variables de entorno y los NOMBRES que define. Nunca se guardan los valores.
+export interface EnvFileNames {
+  file: string; // ej: '.env.example' o '.env.local'
+  names: string[]; // ej: ['DATABASE_URL', 'PORT']
+}
+
 // Archivos donde un proyecto indica que version de Node usa el equipo (los lee nvm y otras herramientas)
 export type NodeVersionFileName = '.nvmrc' | '.node-version';
 
@@ -63,6 +69,8 @@ export interface ProjectContext {
   hasGit: boolean; // existe la carpeta .git
   hasDocker: boolean; // existe un Dockerfile o un archivo de docker compose
   hasEnvExample: boolean; // existe .env.example o .env.template
+  envExample: EnvFileNames | null; // el archivo de ejemplo (.env.example, .env.template o .env.sample)
+  envFiles: EnvFileNames[]; // los .env con valores reales que existan (.env, .env.local, ...)
   hasNodeModules: boolean; // existe node_modules (se corrio npm install)
   // Dependencias de package.json que no estan en node_modules (vacio si node_modules no existe)
   missingDependencies: string[];
