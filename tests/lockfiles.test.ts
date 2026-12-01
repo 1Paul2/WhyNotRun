@@ -25,7 +25,7 @@ describe('lockfiles detector (mixed lockfiles)', () => {
 
     expect(result?.id).toBe('lockfiles.mixed');
     expect(result?.severity).toBe('warning');
-    expect(result?.evidence).toBe('Found: package-lock.json (npm), yarn.lock (yarn)');
+    expect(result?.evidence).toBe('package-lock.json (npm), yarn.lock (yarn)');
   });
 
   it('does not suggest deleting anything when it is not clear which one is right', () => {
