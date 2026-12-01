@@ -6,9 +6,10 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Command } from 'commander';
 import { runDiagnostics } from '../core/diagnostics.js';
-import { exitCodeFor, printReport, toJsonReport } from '../core/report.js';
+import { exitCodeFor, formatExplanation, printReport, toJsonReport } from '../core/report.js';
 import { scanProject } from '../core/scanner.js';
 import { allDetectors } from '../detectors/index.js';
+import { explainError } from '../explain/patterns.js';
 
 // Leemos la version desde package.json para no tener que escribirla en dos lugares.
 // Este archivo esta en src/cli/ (o dist/cli/ ya compilado): package.json queda dos carpetas arriba.
@@ -57,5 +58,43 @@ program
     process.exitCode = exitCodeFor(run.summary);
   });
 
-// parseAsync (y no parse) porque la accion de doctor es asincrona: espera a que termine
+// explain: la persona pega un error y le decimos que significa.
+// El texto puede venir como argumento (whynotrun explain "EADDRINUSE :::3000") o por una tuberia
+// (npm run dev 2>&1 | whynotrun explain). Explicar no es fallar: siempre termina con codigo 0.
+program
+  .command('explain')
+  .description('Explain an error message from the terminal in simple words')
+  .argument('[error...]', 'the error text (or send it through a pipe)')
+  .option('--json', 'print the result as JSON (for other tools)')
+  .addHelpText('after', '\nExamples:\n  whynotrun explain "Error: listen EADDRINUSE :::3000"\n  npm run dev 2>&1 | whynotrun explain')
+  .action(async (words: string[], options: { json?: boolean }) => {
+    let text = words.join(' ');
+
+    // Sin texto escrito: si la entrada viene de una tuberia, la leemos entera
+    if (text.trim() === '' && !process.stdin.isTTY) {
+      text = await readStdin();
+    }
+    if (text.trim() === '') {
+      console.error('Paste the error between quotes, for example:\n  whynotrun explain "Error: listen EADDRINUSE :::3000"');
+      process.exitCode = 1;
+      return;
+    }
+
+    const explanations = explainError(text);
+    if (options.json) {
+      console.log(JSON.stringify({ tool: 'whynotrun', version, recognized: explanations.length > 0, explanations }, null, 2));
+    } else {
+      console.log(formatExplanation(explanations));
+    }
+  });
+
+async function readStdin(): Promise<string> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of process.stdin) {
+    chunks.push(chunk as Buffer);
+  }
+  return Buffer.concat(chunks).toString('utf8');
+}
+
+// parseAsync (y no parse) porque las acciones son asincronas: espera a que terminen
 await program.parseAsync();

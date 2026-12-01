@@ -42,6 +42,27 @@ export function printReport(rootPath: string, run: DiagnosticRun): void {
   console.log(formatReport(rootPath, run));
 }
 
+// Texto de `whynotrun explain`: las explicaciones de los errores reconocidos, con el mismo formato
+// que el reporte de doctor. Si no reconocio ninguno, da ideas de que hacer.
+export function formatExplanation(explanations: Diagnostic[], options: ReportOptions = {}): string {
+  const c = options.color === undefined ? chalk : new Chalk({ level: options.color ? 1 : 0 });
+  const lines = [`🔎 ${c.bold('whynotrun')}: explaining your error`, ''];
+
+  if (explanations.length === 0) {
+    lines.push(
+      `${c.blue(ICONS.info)} I don't recognize this error yet.`,
+      DETAIL_INDENT + c.dim('Fix:'.padEnd(LABEL_WIDTH)) + 'Search the first line of the error on the web, and check your project with:',
+      CONTINUATION + c.cyan('whynotrun doctor'),
+    );
+    return lines.join('\n');
+  }
+
+  for (const explanation of explanations) {
+    lines.push(...formatDiagnostic(explanation, c));
+  }
+  return lines.join('\n');
+}
+
 // Salida para otros programas (ej: la integracion continua), con `whynotrun doctor --json`.
 // Tiene los mismos datos que el reporte de texto, sin colores ni iconos.
 export interface JsonReport {
