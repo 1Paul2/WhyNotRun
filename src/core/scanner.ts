@@ -70,6 +70,7 @@ export function scanProject(projectPath: string): ProjectContext {
     frameworks: detectFrameworks(packageJson),
     // .git normalmente es una carpeta, pero en submodulos y worktrees es un archivo: ambos cuentan
     hasGit: has('.git'),
+    gitignore: readLines(join(rootPath, '.gitignore')),
     hasDocker: DOCKER_FILES.some(has),
     hasEnvExample: ENV_EXAMPLE_FILES.some(has),
     envExample: readEnvFiles(rootPath, ENV_EXAMPLE_FILES)[0] ?? null,
@@ -79,6 +80,15 @@ export function scanProject(projectPath: string): ProjectContext {
     lockfileTimes: modifiedTimes(rootPath, LOCKFILES),
     installMarkerTimes: hasNodeModules ? modifiedTimes(join(rootPath, 'node_modules'), INSTALL_MARKERS) : {},
   };
+}
+
+// Los renglones de un archivo de texto, o null si no existe
+function readLines(filePath: string): string[] | null {
+  try {
+    return readFileSync(filePath, 'utf8').replace(/^﻿/, '').split(/\r?\n/);
+  } catch {
+    return null;
+  }
 }
 
 // Lee los nombres (nunca los valores) de cada archivo que exista
