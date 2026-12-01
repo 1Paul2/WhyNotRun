@@ -1,0 +1,54 @@
+name: 🎯 False positive
+description: whynotrun reported a problem (✖ or ⚠) that isn't real.
+labels: [false positive]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A false problem is worse than no message, so thank you for taking the time to report it.
+        You can write in English or Spanish.
+
+  - type: input
+    id: check
+    attributes:
+      label: Which message was wrong?
+      description: The title of the line, as whynotrun showed it.
+      placeholder: "⚠ Dependencies may be out of date"
+    validations:
+      required: true
+
+  - type: textarea
+    id: why-wrong
+    attributes:
+      label: Why is it wrong?
+      description: What is the real situation in your project?
+      placeholder: My dependencies are installed and up to date because...
+    validations:
+      required: true
+
+  - type: textarea
+    id: output
+    attributes:
+      label: Output of `whynotrun doctor --json`
+      description: It never includes the values of your environment variables, but please check before posting.
+      render: json
+    validations:
+      required: true
+
+  - type: textarea
+    id: project
+    attributes:
+      label: About the project
+      description: Framework, package manager, monorepo or not... Anything that might be unusual.
+      placeholder: Next.js 15, pnpm, a monorepo with workspaces
+
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - Windows
+        - macOS
+        - Linux
+    validations:
+      required: true
