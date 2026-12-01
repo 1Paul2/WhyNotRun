@@ -74,6 +74,7 @@ export function scanProject(projectPath: string): ProjectContext {
     hasGit: has('.git'),
     gitignore: readLines(join(rootPath, '.gitignore')),
     hasDocker: DOCKER_FILES.some(has),
+    dockerFiles: DOCKER_FILES.filter(has),
     hasEnvExample: ENV_EXAMPLE_FILES.some(has),
     envExample: readEnvFiles(rootPath, ENV_EXAMPLE_FILES)[0] ?? null,
     envFiles: readEnvFiles(rootPath, ENV_FILES),

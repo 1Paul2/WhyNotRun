@@ -69,6 +69,7 @@ export interface ProjectContext {
   hasGit: boolean; // existe la carpeta .git
   gitignore: string[] | null; // renglones del .gitignore de la raiz (null si no existe)
   hasDocker: boolean; // existe un Dockerfile o un archivo de docker compose
+  dockerFiles: string[]; // cuales de esos archivos existen (ej: ['Dockerfile', 'compose.yaml'])
   hasEnvExample: boolean; // existe .env.example o .env.template
   envExample: EnvFileNames | null; // el archivo de ejemplo (.env.example, .env.template o .env.sample)
   envFiles: EnvFileNames[]; // los .env con valores reales que existan (.env, .env.local, ...)
