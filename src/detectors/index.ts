@@ -2,7 +2,11 @@
 // Para agregar un detector nuevo: crearlo en esta carpeta (ej: node.ts) y sumarlo a esta lista.
 
 import type { Detector } from '../types/diagnostic.js';
+import { dependenciesDetector } from './dependencies.js';
+import { gitDetector } from './git.js';
+import { nodeDetector } from './node.js';
+import { packageManagerDetector } from './package-manager.js';
 
-export const allDetectors: Detector[] = [
-  // Paso 4: node, git, package-manager, dependencies
-];
+// El orden sigue lo que haria una persona: primero las herramientas (Node, Git, el gestor),
+// despues el proyecto en si (sus dependencias)
+export const allDetectors: Detector[] = [nodeDetector, gitDetector, packageManagerDetector, dependenciesDetector];
