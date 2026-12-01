@@ -8,6 +8,7 @@ import { scanProject } from '../src/core/scanner.js';
 import { createPortsDetector } from '../src/detectors/ports.js';
 import type { Diagnostic } from '../src/types/diagnostic.js';
 import { isPortInUse } from '../src/utils/port.js';
+import { fakeRun } from './helpers/fake-run.js';
 import { createTempProject } from './helpers/temp-project.js';
 
 describe('readPortValue', () => {
@@ -52,7 +53,8 @@ describe('ports detector', () => {
 
   async function check(files: Record<string, string>, busyPorts: number[] = [], platform: NodeJS.Platform = 'win32') {
     const ctx = scanProject(createTempProject(files));
-    return (await createPortsDetector(busy(...busyPorts), platform)(ctx)) as Diagnostic[];
+    // fakeRun({}): netstat "no responde", asi el test no depende de lo que este abierto en la maquina
+    return (await createPortsDetector(busy(...busyPorts), platform, fakeRun({}).run)(ctx)) as Diagnostic[];
   }
 
   const viteReact = JSON.stringify({ dependencies: { react: '^19.0.0' }, devDependencies: { vite: '^7.0.0' } });
