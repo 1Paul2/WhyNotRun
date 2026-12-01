@@ -21,6 +21,8 @@ function runScriptCommand(pm: PackageManagerName, script: 'dev' | 'start'): stri
 const SAFE_SCRIPT_NAME = /^[\w:.-]{1,40}$/;
 const MAX_SCRIPTS_SHOWN = 8;
 
+// Correccion - Poll: el framework y su direccion se mostraban como "Why:" (una causa);
+// son un dato encontrado en el proyecto, asi que ahora van como "Found:".
 export const scriptsDetector: Detector = function scriptsDetector(ctx: ProjectContext): Diagnostic[] {
   if (ctx.packageJsonStatus !== 'ok') {
     return []; // sin package.json valido no hay scripts (el detector de dependencias explica si esta roto)
@@ -39,7 +41,7 @@ export const scriptsDetector: Detector = function scriptsDetector(ctx: ProjectCo
         id: 'scripts.start',
         severity: 'info',
         title: 'How to start the app',
-        explanation: where,
+        evidence: where,
         solution: 'Run:',
         commands: [runScriptCommand(pm, script)],
       },

@@ -21,7 +21,7 @@ describe('scripts detector', () => {
       id: 'scripts.start',
       severity: 'info',
       title: 'How to start the app',
-      explanation: 'This is a React + Vite project. It usually opens at http://localhost:5173',
+      evidence: 'This is a React + Vite project. It usually opens at http://localhost:5173',
       solution: 'Run:',
       commands: ['npm run dev'],
     });
@@ -44,7 +44,7 @@ describe('scripts detector', () => {
   it('mentions the Next.js port', () => {
     const [result] = check({ scripts: { dev: 'next dev' }, dependencies: { next: '15.0.0' } });
 
-    expect(result?.explanation).toContain('http://localhost:3000');
+    expect(result?.evidence).toContain('http://localhost:3000');
   });
 
   it('suggests the framework command when there is no dev or start script', () => {
