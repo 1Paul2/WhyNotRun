@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { readEnvNames } from './env-files.js';
 import { findEnvUsages } from './env-usages.js';
 import { detectFrameworks } from './frameworks.js';
+import { npmInstallMatchesLock } from './npm-lock.js';
 import type {
   EnvFileNames,
   InstallMarker,
@@ -81,6 +82,7 @@ export function scanProject(projectPath: string): ProjectContext {
     missingDependencies: hasNodeModules ? findMissingDependencies(rootPath, packageJson) : [],
     lockfileTimes: modifiedTimes(rootPath, LOCKFILES),
     installMarkerTimes: hasNodeModules ? modifiedTimes(join(rootPath, 'node_modules'), INSTALL_MARKERS) : {},
+    npmInstallMatchesLock: hasNodeModules ? npmInstallMatchesLock(rootPath) : null,
   };
 }
 

@@ -75,6 +75,9 @@ function mixedLockfiles(ctx: ProjectContext, platform: NodeJS.Platform): Diagnos
   };
 }
 
+// Correccion - Poll: con npm, cambiar de rama con Git cambiaba la fecha de package-lock.json y daba
+// un aviso falso de "out of date". Ahora, con npm, se compara el contenido (lo pedido contra lo
+// instalado) y la fecha queda solo para pnpm y yarn, o si no se puede leer el contenido.
 function outdatedInstall(ctx: ProjectContext): Diagnostic | null {
   // Si no hay node_modules o ya faltan dependencias, el detector de dependencias ya lo explica
   // con el mismo arreglo: no repetimos el aviso.
@@ -86,6 +89,13 @@ function outdatedInstall(ctx: ProjectContext): Diagnostic | null {
   const lockfile = pm ? ctx.lockfiles.find((l) => LOCKFILE_OWNER[l] === pm.name) : undefined;
   if (!pm || !lockfile) {
     return null;
+  }
+
+  // npm: el contenido manda. Si coincide, no hay nada viejo aunque las fechas digan otra cosa.
+  if (pm.name === 'npm' && ctx.npmInstallMatchesLock !== null) {
+    return ctx.npmInstallMatchesLock
+      ? null
+      : outdated(pm.name, `node_modules does not match ${lockfile}`);
   }
 
   const lockfileTime = ctx.lockfileTimes[lockfile];
@@ -101,15 +111,19 @@ function outdatedInstall(ctx: ProjectContext): Diagnostic | null {
     return null;
   }
 
+  return outdated(pm.name, `${lockfile} changed after the last ${pm.name} install`);
+}
+
+function outdated(pm: PackageManagerName, evidence: string): Diagnostic {
   return {
     id: 'lockfiles.outdated-install',
     severity: 'warning',
     title: 'Dependencies may be out of date',
-    evidence: `${lockfile} changed after the last ${pm.name} install`,
+    evidence,
     explanation:
       'This usually happens after "git pull" brings changes to the libraries. The app may fail because node_modules still has the old versions.',
-    solution: `Install again with ${pm.name}:`,
-    commands: [`${pm.name} install`],
+    solution: `Install again with ${pm}:`,
+    commands: [`${pm} install`],
   };
 }
 

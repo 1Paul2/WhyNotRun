@@ -24,6 +24,7 @@ export function fakeContext(overrides: Partial<ProjectContext> = {}): ProjectCon
     missingDependencies: [],
     lockfileTimes: {},
     installMarkerTimes: {},
+    npmInstallMatchesLock: null,
     ...overrides,
   };
 }

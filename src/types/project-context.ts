@@ -79,4 +79,6 @@ export interface ProjectContext {
   // Fecha de ultima modificacion (en milisegundos) de cada lockfile y de cada marca de instalacion
   lockfileTimes: Partial<Record<Lockfile, number>>;
   installMarkerTimes: Partial<Record<InstallMarker, number>>;
+  // Solo npm: si lo instalado coincide con package-lock.json (null si no se puede saber)
+  npmInstallMatchesLock: boolean | null;
 }
