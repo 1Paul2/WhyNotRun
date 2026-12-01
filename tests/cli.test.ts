@@ -66,6 +66,33 @@ describe('whynotrun CLI', () => {
     expect(stdout).toContain('             npm install');
   });
 
+  // El caso de "Listo cuando" del Paso 5: un proyecto con dos lockfiles, que termina diciendo como arrancarlo
+  it('warns about mixed lockfiles and ends by saying how to start the app', () => {
+    const project = createTempProject({
+      'package.json': JSON.stringify({
+        scripts: { dev: 'vite' },
+        dependencies: { react: '^19.0.0' },
+        devDependencies: { vite: '^7.0.0' },
+      }),
+      'package-lock.json': '{}',
+      'yarn.lock': '',
+      'node_modules/react/package.json': '{}',
+      'node_modules/vite/package.json': '{}',
+    });
+    const { stdout } = runCli(['doctor', '--path', project]);
+
+    expect(stdout).toContain('⚠ Lockfiles from different package managers');
+    expect(stdout).toContain('   Found:    package-lock.json (npm), yarn.lock (yarn)');
+    expect(stdout).toContain('ℹ How to start the app');
+    expect(stdout).toContain('http://localhost:5173');
+
+    // "Como arrancar" es lo ultimo antes del resumen
+    const lines = stdout.trim().split('\n');
+    const startLine = lines.findIndex((l) => l.includes('How to start the app'));
+    const otherChecks = lines.findLastIndex((l) => /^[✔⚠✖]/.test(l));
+    expect(startLine).toBeGreaterThan(otherChecks);
+  });
+
   it('runs doctor in the current folder when called with no arguments', () => {
     const project = createTempProject({ 'package.json': '{}' });
     const { stdout, status } = runCli([], project);
