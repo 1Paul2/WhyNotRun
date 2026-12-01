@@ -1,7 +1,7 @@
 // Tests de la CLI: la ejecutan como lo haria una persona en la terminal y revisan la salida.
 
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -101,7 +101,9 @@ describe('whynotrun CLI', () => {
     const { stdout, status } = runCli([], project);
 
     expect(status).toBe(0);
-    expect(stdout).toContain(`whynotrun: checking ${project}`);
+    // realpathSync: en macOS /var es un acceso directo a /private/var, y un programa que corre
+    // dentro de la carpeta ve la ruta real. Es la misma carpeta escrita de otra forma.
+    expect(stdout).toContain(`whynotrun: checking ${realpathSync(project)}`);
   });
 
   it('fails with exit code 1 when the folder does not exist', () => {
