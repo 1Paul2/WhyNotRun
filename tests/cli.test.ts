@@ -48,7 +48,22 @@ describe('whynotrun CLI', () => {
 
     expect(status).toBe(0);
     expect(stdout).toContain(`whynotrun: checking ${project}`);
-    expect(stdout).toContain('No checks ran.'); // todavia no hay detectores (llegan en el Paso 4)
+    expect(stdout).toContain(`✔ Node.js ${process.version.slice(1)}`);
+  });
+
+  // El caso de "Listo cuando" del Paso 4: un proyecto recien clonado, sin `npm install`
+  it('detects a project without npm install and explains how to fix it', () => {
+    const project = createTempProject({
+      'package.json': JSON.stringify({ name: 'my-app', dependencies: { express: '^5.0.0' } }),
+      'package-lock.json': '{}',
+    });
+    const { stdout, status } = runCli(['doctor', '--path', project]);
+
+    expect(status).toBe(1); // hay un error, asi que termina con codigo 1
+    expect(stdout).toContain('✖ Dependencies are not installed');
+    expect(stdout).toContain("Why:      node_modules doesn't exist, so the app can't find its libraries.");
+    expect(stdout).toContain('Fix:      Install them with npm (detected from package-lock.json):');
+    expect(stdout).toContain('             npm install');
   });
 
   it('runs doctor in the current folder when called with no arguments', () => {
