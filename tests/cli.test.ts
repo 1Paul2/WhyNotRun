@@ -1,0 +1,110 @@
+// Tests de la CLI: la ejecutan como lo haria una persona en la terminal y revisan la salida.
+
+import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import { createTempProject } from './helpers/temp-project.js';
+
+// Rutas absolutas, para que los tests funcionen sin importar desde que carpeta se corran
+const projectRoot = fileURLToPath(new URL('..', import.meta.url));
+const cliEntry = fileURLToPath(new URL('../src/cli/index.ts', import.meta.url));
+
+// Ruta completa a tsx dentro de NUESTRO node_modules. Si solo pusieramos 'tsx', Node lo buscaria
+// en la carpeta desde donde se ejecuta, y en los proyectos temporales de prueba no existe.
+const tsxLoader = pathToFileURL(createRequire(import.meta.url).resolve('tsx')).href;
+
+// Corre la CLI con Node + tsx (sin compilar) y devuelve lo que imprimio y su codigo de salida.
+// `cwd` es la carpeta desde donde se ejecuta, como si la persona hubiera hecho `cd` ahi.
+function runCli(args: string[], cwd = projectRoot) {
+  const result = spawnSync(process.execPath, ['--import', tsxLoader, cliEntry, ...args], {
+    cwd,
+    encoding: 'utf8',
+    timeout: 30_000,
+  });
+  return { stdout: result.stdout, stderr: result.stderr, status: result.status };
+}
+
+describe('whynotrun CLI', () => {
+  it('prints the same version as package.json', () => {
+    const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+    const { stdout, status } = runCli(['--version']);
+
+    expect(status).toBe(0);
+    expect(stdout.trim()).toBe(version);
+  });
+
+  it('lists the doctor command in --help', () => {
+    const { stdout, status } = runCli(['--help']);
+
+    expect(status).toBe(0);
+    expect(stdout).toContain('doctor');
+  });
+
+  it('checks the folder given with --path and prints the report', () => {
+    const project = createTempProject({ 'package.json': '{}' }); // su ruta tiene un espacio
+    const { stdout, status } = runCli(['doctor', '--path', project]);
+
+    expect(status).toBe(0);
+    expect(stdout).toContain(`whynotrun: checking ${project}`);
+    expect(stdout).toContain(`✔ Node.js ${process.version.slice(1)}`);
+  });
+
+  // El caso de "Listo cuando" del Paso 4: un proyecto recien clonado, sin `npm install`
+  it('detects a project without npm install and explains how to fix it', () => {
+    const project = createTempProject({
+      'package.json': JSON.stringify({ name: 'my-app', dependencies: { express: '^5.0.0' } }),
+      'package-lock.json': '{}',
+    });
+    const { stdout, status } = runCli(['doctor', '--path', project]);
+
+    expect(status).toBe(1); // hay un error, asi que termina con codigo 1
+    expect(stdout).toContain('✖ Dependencies are not installed');
+    expect(stdout).toContain("Why:      node_modules doesn't exist, so the app can't find its libraries.");
+    expect(stdout).toContain('Fix:      Install them with npm (detected from package-lock.json):');
+    expect(stdout).toContain('             npm install');
+  });
+
+  // El caso de "Listo cuando" del Paso 5: un proyecto con dos lockfiles, que termina diciendo como arrancarlo
+  it('warns about mixed lockfiles and ends by saying how to start the app', () => {
+    const project = createTempProject({
+      'package.json': JSON.stringify({
+        scripts: { dev: 'vite' },
+        dependencies: { react: '^19.0.0' },
+        devDependencies: { vite: '^7.0.0' },
+      }),
+      'package-lock.json': '{}',
+      'yarn.lock': '',
+      'node_modules/react/package.json': '{}',
+      'node_modules/vite/package.json': '{}',
+    });
+    const { stdout } = runCli(['doctor', '--path', project]);
+
+    expect(stdout).toContain('⚠ Lockfiles from different package managers');
+    expect(stdout).toContain('   Found:    package-lock.json (npm), yarn.lock (yarn)');
+    expect(stdout).toContain('ℹ How to start the app');
+    expect(stdout).toContain('http://localhost:5173');
+
+    // "Como arrancar" es lo ultimo antes del resumen
+    const lines = stdout.trim().split('\n');
+    const startLine = lines.findIndex((l) => l.includes('How to start the app'));
+    const otherChecks = lines.findLastIndex((l) => /^[✔⚠✖]/.test(l));
+    expect(startLine).toBeGreaterThan(otherChecks);
+  });
+
+  it('runs doctor in the current folder when called with no arguments', () => {
+    const project = createTempProject({ 'package.json': '{}' });
+    const { stdout, status } = runCli([], project);
+
+    expect(status).toBe(0);
+    expect(stdout).toContain(`whynotrun: checking ${project}`);
+  });
+
+  it('fails with exit code 1 when the folder does not exist', () => {
+    const { stderr, status } = runCli(['doctor', '--path', 'this-folder-does-not-exist']);
+
+    expect(status).toBe(1);
+    expect(stderr).toContain('Folder not found');
+  });
+});

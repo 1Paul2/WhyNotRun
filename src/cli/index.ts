@@ -1,0 +1,51 @@
+#!/usr/bin/env node
+// La linea de arriba (shebang) le indica al sistema que este archivo se ejecuta con Node.
+// npm la usa para crear el comando `whynotrun` al instalar el paquete.
+
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { Command } from 'commander';
+import { runDiagnostics } from '../core/diagnostics.js';
+import { exitCodeFor, printReport } from '../core/report.js';
+import { scanProject } from '../core/scanner.js';
+import { allDetectors } from '../detectors/index.js';
+
+// Leemos la version desde package.json para no tener que escribirla en dos lugares.
+// Este archivo esta en src/cli/ (o dist/cli/ ya compilado): package.json queda dos carpetas arriba.
+const packageJsonUrl = new URL('../../package.json', import.meta.url);
+const { version } = JSON.parse(readFileSync(packageJsonUrl, 'utf8')) as { version: string };
+
+const program = new Command();
+
+program
+  .name('whynotrun')
+  .description("Find out why your project won't run, and how to fix it.")
+  .version(version);
+
+// isDefault: escribir solo `whynotrun` (sin comando) corre doctor en la carpeta actual.
+// Asi una persona que recien empieza no necesita saber ningun comando.
+program
+  .command('doctor', { isDefault: true })
+  .description('Check the project and your environment for problems (default command)')
+  .option('-p, --path <dir>', 'folder of the project to check', process.cwd())
+  .action(async (options: { path: string }) => {
+    // resolve() convierte rutas relativas (./app) en absolutas (C:\...\app)
+    const projectPath = resolve(options.path);
+
+    if (!existsSync(projectPath) || !statSync(projectPath).isDirectory()) {
+      console.error(`✖ Folder not found: ${projectPath}`);
+      process.exitCode = 1;
+      return;
+    }
+
+    // El recorrido completo: leer la carpeta → correr los chequeos → mostrar el reporte
+    const ctx = scanProject(projectPath);
+    const run = await runDiagnostics(ctx, allDetectors);
+    printReport(ctx.rootPath, run);
+
+    // 1 si hubo errores, para que la integracion continua (u otro programa) sepa que algo fallo
+    process.exitCode = exitCodeFor(run.summary);
+  });
+
+// parseAsync (y no parse) porque la accion de doctor es asincrona: espera a que termine
+await program.parseAsync();

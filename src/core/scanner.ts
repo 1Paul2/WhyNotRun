@@ -1,0 +1,163 @@
+// El scanner lee la carpeta del proyecto UNA sola vez y arma el ProjectContext (la "foto").
+// Solo lee: nunca modifica archivos ni ejecuta nada del proyecto, que es dato no confiable.
+
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { z } from 'zod';
+import { detectFrameworks } from './frameworks.js';
+import type {
+  InstallMarker,
+  Lockfile,
+  NodeVersionFile,
+  NodeVersionFileName,
+  PackageJson,
+  PackageJsonStatus,
+  ProjectContext,
+} from '../types/project-context.js';
+
+// Zod revisa que package.json tenga la forma esperada: por ejemplo, que "scripts" sea un objeto
+// de textos y no un numero. Los campos que no nos interesan (private, workspaces, etc.) se ignoran.
+// El tipo z.ZodType<PackageJson> garantiza que el esquema coincide con nuestra interfaz.
+const stringMap = z.record(z.string(), z.string());
+
+const packageJsonSchema: z.ZodType<PackageJson> = z.object({
+  name: z.string().optional(),
+  version: z.string().optional(),
+  scripts: stringMap.optional(),
+  dependencies: stringMap.optional(),
+  devDependencies: stringMap.optional(),
+  engines: stringMap.optional(),
+  packageManager: z.string().optional(),
+});
+
+// Orden fijo, para que el resultado sea siempre el mismo sin importar como lea el disco cada sistema
+const LOCKFILES: Lockfile[] = [
+  'package-lock.json',
+  'npm-shrinkwrap.json',
+  'yarn.lock',
+  'pnpm-lock.yaml',
+  'bun.lock',
+  'bun.lockb',
+];
+
+const DOCKER_FILES = ['Dockerfile', 'compose.yaml', 'compose.yml', 'docker-compose.yml', 'docker-compose.yaml'];
+
+const ENV_EXAMPLE_FILES = ['.env.example', '.env.template', '.env.sample'];
+
+const NODE_VERSION_FILES: NodeVersionFileName[] = ['.nvmrc', '.node-version'];
+
+// Largo maximo que guardamos de un .nvmrc: una version nunca es mas larga
+const MAX_VERSION_TEXT = 50;
+
+export function scanProject(projectPath: string): ProjectContext {
+  const rootPath = resolve(projectPath);
+  const has = (name: string) => existsSync(join(rootPath, name));
+
+  const { packageJson, packageJsonStatus } = readPackageJson(join(rootPath, 'package.json'));
+  const hasNodeModules = isDirectory(join(rootPath, 'node_modules'));
+
+  return {
+    rootPath,
+    packageJson,
+    packageJsonStatus,
+    lockfiles: LOCKFILES.filter(has),
+    nodeVersionFiles: readNodeVersionFiles(rootPath),
+    frameworks: detectFrameworks(packageJson),
+    // .git normalmente es una carpeta, pero en submodulos y worktrees es un archivo: ambos cuentan
+    hasGit: has('.git'),
+    hasDocker: DOCKER_FILES.some(has),
+    hasEnvExample: ENV_EXAMPLE_FILES.some(has),
+    hasNodeModules,
+    missingDependencies: hasNodeModules ? findMissingDependencies(rootPath, packageJson) : [],
+    lockfileTimes: modifiedTimes(rootPath, LOCKFILES),
+    installMarkerTimes: hasNodeModules ? modifiedTimes(join(rootPath, 'node_modules'), INSTALL_MARKERS) : {},
+  };
+}
+
+const INSTALL_MARKERS: InstallMarker[] = ['.package-lock.json', '.modules.yaml', '.yarn-integrity', '.yarn-state.yml'];
+
+// Devuelve { archivo: fecha } solo para los archivos que existen en la carpeta
+function modifiedTimes<T extends string>(folder: string, files: T[]): Partial<Record<T, number>> {
+  const times: Partial<Record<T, number>> = {};
+  for (const file of files) {
+    try {
+      times[file] = statSync(join(folder, file)).mtimeMs;
+    } catch {
+      // no existe: no lo anotamos
+    }
+  }
+  return times;
+}
+
+// Nombres validos de paquetes de npm: 'react', 'lodash.merge' o con scope '@types/node'.
+// Los nombres vienen del proyecto (no confiable): si uno no tiene esta forma no lo revisamos ni
+// lo mostramos, asi nunca se usa algo como '../../' para mirar fuera de node_modules.
+const PACKAGE_NAME = /^(@[a-z0-9][a-z0-9._~-]*\/)?[a-z0-9][a-z0-9._~-]*$/i;
+
+function findMissingDependencies(rootPath: string, packageJson: PackageJson | null): string[] {
+  const declared = Object.keys({ ...packageJson?.dependencies, ...packageJson?.devDependencies });
+
+  // Una dependencia esta instalada si existe node_modules/<nombre>/package.json
+  return declared
+    .filter((name) => PACKAGE_NAME.test(name))
+    .filter((name) => !existsSync(join(rootPath, 'node_modules', name, 'package.json')));
+}
+
+function readPackageJson(filePath: string): { packageJson: PackageJson | null; packageJsonStatus: PackageJsonStatus } {
+  if (!existsSync(filePath)) {
+    return { packageJson: null, packageJsonStatus: 'missing' };
+  }
+
+  try {
+    // Algunos editores de Windows (y PowerShell 5.1) guardan los archivos con una marca invisible
+    // al principio llamada BOM. JSON.parse falla con ella, asi que la quitamos antes.
+    const text = readFileSync(filePath, 'utf8').replace(/^﻿/, '');
+    const parsed = packageJsonSchema.safeParse(JSON.parse(text));
+
+    if (!parsed.success) {
+      return { packageJson: null, packageJsonStatus: 'invalid' };
+    }
+    return { packageJson: parsed.data, packageJsonStatus: 'ok' };
+  } catch {
+    // JSON mal escrito (una coma de mas, comillas que faltan) o archivo que no se pudo leer
+    return { packageJson: null, packageJsonStatus: 'invalid' };
+  }
+}
+
+function readNodeVersionFiles(rootPath: string): NodeVersionFile[] {
+  const found: NodeVersionFile[] = [];
+
+  for (const file of NODE_VERSION_FILES) {
+    let text: string;
+    try {
+      text = readFileSync(join(rootPath, file), 'utf8');
+    } catch {
+      continue; // no existe o no se pudo leer: lo salteamos
+    }
+
+    // La version es el primer renglon con contenido. Lo que va despues de # es un comentario.
+    const value = text
+      .replace(/^﻿/, '')
+      .split(/\r?\n/)
+      .map((line) => line.replace(/#.*/, '').trim())
+      .find((line) => line !== '');
+
+    if (value) {
+      // El archivo viene del proyecto (no confiable) y despues se muestra en pantalla:
+      // dejamos solo caracteres visibles comunes y cortamos el largo.
+      const safeValue = value.replace(/[^\x20-\x7E]/g, '').slice(0, MAX_VERSION_TEXT);
+      if (safeValue) {
+        found.push({ file, value: safeValue });
+      }
+    }
+  }
+  return found;
+}
+
+function isDirectory(path: string): boolean {
+  try {
+    return statSync(path).isDirectory();
+  } catch {
+    return false;
+  }
+}

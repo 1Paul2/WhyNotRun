@@ -1,0 +1,114 @@
+// El reporte: convierte los resultados del motor en el texto que ve la persona en la terminal.
+// Esta separado en dos partes:
+// - formatReport: arma el texto y lo devuelve (facil de testear, no imprime nada)
+// - printReport:  lo imprime con colores
+
+import chalk, { Chalk, type ChalkInstance } from 'chalk';
+import type { Diagnostic, Severity } from '../types/diagnostic.js';
+import type { DiagnosticRun, DiagnosticSummary } from './diagnostics.js';
+
+export interface ReportOptions {
+  // true: con colores. Si no se indica, Chalk decide solo (sin colores si la salida va a un archivo,
+  // o si la persona definio la variable de entorno NO_COLOR)
+  color?: boolean;
+}
+
+const ICONS: Record<Severity, string> = { error: '✖', warning: '⚠', info: 'ℹ', ok: '✔' };
+
+// Cada etiqueta ocupa el mismo ancho, para que los textos queden alineados en columna
+const LABEL_WIDTH = 10; // 'Why:      '
+const DETAIL_INDENT = '   '; // sangria debajo del titulo
+const CONTINUATION = ' '.repeat(DETAIL_INDENT.length + LABEL_WIDTH); // para comandos y renglones extra
+
+export function formatReport(rootPath: string, run: DiagnosticRun, options: ReportOptions = {}): string {
+  const c = options.color === undefined ? chalk : new Chalk({ level: options.color ? 1 : 0 });
+  const lines: string[] = [];
+
+  lines.push(`🩺 ${c.bold('whynotrun')}: checking ${rootPath}`);
+  lines.push('');
+
+  for (const diagnostic of run.diagnostics) {
+    lines.push(...formatDiagnostic(diagnostic, c));
+  }
+  if (run.diagnostics.length > 0) {
+    lines.push('');
+  }
+
+  lines.push(formatSummary(run.summary, c));
+  return lines.join('\n');
+}
+
+export function printReport(rootPath: string, run: DiagnosticRun): void {
+  console.log(formatReport(rootPath, run));
+}
+
+// Codigo de salida del programa: 1 si hay al menos un error, 0 si no.
+// Asi otros programas (como la integracion continua) saben si algo fallo.
+export function exitCodeFor(summary: DiagnosticSummary): number {
+  return summary.error > 0 ? 1 : 0;
+}
+
+function formatDiagnostic(diagnostic: Diagnostic, c: ChalkInstance): string[] {
+  const color = severityColor(diagnostic.severity, c);
+  const isProblem = diagnostic.severity === 'error' || diagnostic.severity === 'warning';
+  const title = isProblem ? c.bold(diagnostic.title) : diagnostic.title;
+
+  const lines = [`${color(ICONS[diagnostic.severity])} ${title}`];
+
+  // Orden de lectura: que se encontro, por que pasa, como se arregla
+  addDetail(lines, 'Found:', diagnostic.evidence, c);
+  addDetail(lines, 'Why:', diagnostic.explanation, c);
+  addDetail(lines, 'Fix:', diagnostic.solution, c);
+
+  for (const command of diagnostic.commands ?? []) {
+    lines.push(CONTINUATION + c.cyan(command));
+  }
+  return lines;
+}
+
+function addDetail(lines: string[], label: string, text: string | undefined, c: ChalkInstance): void {
+  if (!text) return;
+  // Si el texto tiene varios renglones, los siguientes se alinean debajo del primero
+  const [first, ...rest] = text.split('\n');
+  lines.push(DETAIL_INDENT + c.dim(label.padEnd(LABEL_WIDTH)) + first);
+  for (const line of rest) {
+    lines.push(CONTINUATION + line);
+  }
+}
+
+// Correccion - Poll: con un solo problema decia "Fix them"; ahora dice "Fix it"
+function formatSummary(summary: DiagnosticSummary, c: ChalkInstance): string {
+  const total = summary.error + summary.warning + summary.info + summary.ok;
+  if (total === 0) {
+    return c.dim('No checks ran.');
+  }
+
+  if (summary.error === 0 && summary.warning === 0) {
+    return c.green(`All good: ${plural(summary.ok, 'check')} passed.`);
+  }
+
+  const parts: string[] = [];
+  if (summary.error > 0) parts.push(c.red(plural(summary.error, 'error')));
+  if (summary.warning > 0) parts.push(c.yellow(plural(summary.warning, 'warning')));
+
+  // Cuando exista `whynotrun verify` (Paso 8), este mensaje va a recomendarlo
+  const pronoun = summary.error + summary.warning === 1 ? 'it' : 'them';
+  return `${parts.join(', ')}. Fix ${pronoun} and run whynotrun again.`;
+}
+
+function plural(count: number, word: string): string {
+  return `${count} ${word}${count === 1 ? '' : 's'}`;
+}
+
+function severityColor(severity: Severity, c: ChalkInstance): ChalkInstance {
+  switch (severity) {
+    case 'error':
+      return c.red;
+    case 'warning':
+      return c.yellow;
+    case 'info':
+      return c.blue;
+    case 'ok':
+      return c.green;
+  }
+}

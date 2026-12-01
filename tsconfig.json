@@ -1,0 +1,25 @@
+{
+  "compilerOptions": {
+    // Version de JavaScript que genera el compilador (Node 22 la soporta completa)
+    "target": "ES2022",
+
+    // Sistema de modulos de Node moderno: respeta "type": "module" de package.json
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+
+    // El codigo fuente esta en src/ y el resultado compilado va a dist/
+    "rootDir": "src",
+    "outDir": "dist",
+
+    // Activa todos los chequeos estrictos de tipos (atrapa mas errores antes de correr)
+    "strict": true,
+
+    // Solo carga los tipos de Node (process, fs, etc.)
+    "types": ["node"],
+
+    // No revisa los tipos dentro de node_modules: compila mas rapido
+    "skipLibCheck": true
+  },
+  // Solo compila src/. Los tests los corre Vitest directamente, sin pasar por aca
+  "include": ["src"]
+}
