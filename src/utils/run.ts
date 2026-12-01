@@ -17,6 +17,10 @@ export interface RunOptions {
   timeoutMs?: number; // tiempo maximo antes de cortarlo
 }
 
+// Cualquier funcion con la misma forma que runCommand. Los detectores la reciben como parametro
+// para que los tests puedan pasarles una version de mentira.
+export type CommandRunner = (command: string, args: string[], options?: RunOptions) => RunResult;
+
 const DEFAULT_TIMEOUT_MS = 10_000;
 
 // Solo letras, numeros y . _ - : / = @

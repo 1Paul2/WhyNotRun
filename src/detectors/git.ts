@@ -3,10 +3,7 @@
 
 import type { Detector, Diagnostic } from '../types/diagnostic.js';
 import type { ProjectContext } from '../types/project-context.js';
-import { runCommand, type RunOptions, type RunResult } from '../utils/run.js';
-
-// Misma forma que runCommand: asi los tests pueden pasar una version de mentira
-export type CommandRunner = (command: string, args: string[], options?: RunOptions) => RunResult;
+import { runCommand, type CommandRunner, type RunResult } from '../utils/run.js';
 
 export function createGitDetector(
   run: CommandRunner = runCommand,

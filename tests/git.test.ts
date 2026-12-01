@@ -2,10 +2,11 @@
 // (Git no instalado, sin nombre configurado, etc.) sin depender de lo que tenga la maquina.
 
 import { describe, expect, it } from 'vitest';
-import { createGitDetector, type CommandRunner } from '../src/detectors/git.js';
+import { createGitDetector } from '../src/detectors/git.js';
 import type { Diagnostic } from '../src/types/diagnostic.js';
 import type { ProjectContext } from '../src/types/project-context.js';
-import type { RunOptions, RunResult } from '../src/utils/run.js';
+import type { RunResult } from '../src/utils/run.js';
+import { failed, fakeRun, ok } from './helpers/fake-run.js';
 
 const ctx: ProjectContext = {
   rootPath: 'C:\\Users\\poll\\mi app',
@@ -19,9 +20,8 @@ const ctx: ProjectContext = {
   hasNodeModules: false,
 };
 
-const ok = (stdout: string): RunResult => ({ ok: true, notFound: false, timedOut: false, exitCode: 0, stdout, stderr: '' });
-const unset: RunResult = { ok: false, notFound: false, timedOut: false, exitCode: 1, stdout: '', stderr: '' };
-const notFound: RunResult = { ok: false, notFound: true, timedOut: false, exitCode: 1, stdout: '', stderr: '' };
+// `git config <clave>` termina con codigo 1 cuando la clave no esta configurada
+const unset = failed(1);
 
 // Respuestas por defecto: Git instalado y con nombre y email configurados
 const allGood: Record<string, RunResult> = {
@@ -29,17 +29,6 @@ const allGood: Record<string, RunResult> = {
   'git config user.name': ok('Poll Private Name'),
   'git config user.email': ok('private@example.com'),
 };
-
-// Arma un runCommand de mentira que responde segun la tabla, y anota cada llamada
-function fakeRun(responses: Record<string, RunResult>) {
-  const calls: { command: string; options?: RunOptions }[] = [];
-  const run: CommandRunner = (command, args, options) => {
-    const full = [command, ...args].join(' ');
-    calls.push({ command: full, options });
-    return responses[full] ?? notFound;
-  };
-  return { run, calls };
-}
 
 function check(responses: Record<string, RunResult>, context = ctx, platform: NodeJS.Platform = 'win32') {
   const { run, calls } = fakeRun(responses);
@@ -105,7 +94,7 @@ describe('git detector', () => {
   });
 
   it('says it could not check when git config fails in an unexpected way', () => {
-    const broken: RunResult = { ...unset, exitCode: 128 };
+    const broken = failed(128);
     const { results } = check({ ...allGood, 'git config user.name': broken });
 
     expect(results.map((r) => r.id)).toContain('git.identity-unknown');
