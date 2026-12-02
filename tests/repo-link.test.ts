@@ -1,7 +1,7 @@
 // Tests del reconocimiento de links de repositorios.
 
 import { describe, expect, it } from 'vitest';
-import { looksLikeRepoLink, parseRepoLink, REPO_LINK_ERRORS, type RepoLinkResult } from '../src/utils/repo-link.js';
+import { isSameRepo, looksLikeRepoLink, parseRepoLink, REPO_LINK_ERRORS, type RepoLinkResult } from '../src/utils/repo-link.js';
 
 function link(result: RepoLinkResult) {
   if (!result.ok) throw new Error(`expected a valid link, got "${result.error}"`);
@@ -31,6 +31,7 @@ describe('parseRepoLink', () => {
 
     expect(result).toEqual({
       cloneUrl: 'https://gitlab.com/my-group/sub.group/app',
+      host: 'gitlab.com',
       name: 'my-group/sub.group/app',
       folderName: 'app',
     });
@@ -40,6 +41,7 @@ describe('parseRepoLink', () => {
     expect(link(parseRepoLink('https://bitbucket.org/team/api/src/main/')).cloneUrl).toBe('https://bitbucket.org/team/api');
     expect(link(parseRepoLink('git@github.com:owner/my_app.git'))).toEqual({
       cloneUrl: 'git@github.com:owner/my_app.git',
+      host: 'github.com',
       name: 'owner/my_app',
       folderName: 'my_app',
     });
@@ -83,6 +85,17 @@ describe('parseRepoLink', () => {
     ]) {
       expect(parseRepoLink(text).ok).toBe(false);
     }
+  });
+});
+
+describe('isSameRepo', () => {
+  it('matches the same repository through https or SSH, ignoring upper case', () => {
+    const https = link(parseRepoLink('https://github.com/Facebook/React'));
+    const ssh = link(parseRepoLink('git@github.com:facebook/react.git'));
+    const other = link(parseRepoLink('https://gitlab.com/facebook/react'));
+
+    expect(isSameRepo(https, ssh)).toBe(true);
+    expect(isSameRepo(https, other)).toBe(false);
   });
 });
 
