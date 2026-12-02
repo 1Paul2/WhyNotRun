@@ -1,7 +1,7 @@
 // Tests de la deteccion de frameworks por dependencias.
 
 import { describe, expect, it } from 'vitest';
-import { detectFrameworks, FRAMEWORKS } from '../src/core/frameworks.js';
+import { detectFrameworks, FRAMEWORKS } from '../src/shared/frameworks.js';
 import { scanProject } from '../src/core/scanner.js';
 import { createTempProject } from './helpers/temp-project.js';
 

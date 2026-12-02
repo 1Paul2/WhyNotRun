@@ -4,17 +4,11 @@
 //
 // Seguridad: solo miramos los NOMBRES de los scripts, nunca lo que ejecutan, y no los corremos.
 
-import { FRAMEWORKS } from '../core/frameworks.js';
+import { FRAMEWORKS } from '../shared/frameworks.js';
+// runScriptCommand: como se corre un script con cada gestor (npm y bun necesitan "run", salvo `npm start`)
+import { detectPackageManager, runScriptCommand } from '../shared/package-manager.js';
 import type { Detector, Diagnostic } from '../types/diagnostic.js';
 import type { ProjectContext } from '../types/project-context.js';
-import { detectPackageManager, type PackageManagerName } from './package-manager.js';
-
-// Como se corre un script con cada gestor. npm y bun necesitan "run" (salvo `npm start`).
-function runScriptCommand(pm: PackageManagerName, script: 'dev' | 'start'): string {
-  if (pm === 'npm') return script === 'start' ? 'npm start' : 'npm run dev';
-  if (pm === 'bun') return `bun run ${script}`;
-  return `${pm} ${script}`; // pnpm dev, yarn start...
-}
 
 // Nombres de scripts que mostramos: solo letras, numeros y : . _ - (ej: 'build', 'test:watch').
 // Vienen del proyecto, asi que cualquier otra cosa no se muestra.

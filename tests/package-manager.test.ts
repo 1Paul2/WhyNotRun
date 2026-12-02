@@ -3,7 +3,8 @@
 import { homedir } from 'node:os';
 import { describe, expect, it } from 'vitest';
 import { scanProject } from '../src/core/scanner.js';
-import { createPackageManagerDetector, detectPackageManager } from '../src/detectors/package-manager.js';
+import { createPackageManagerDetector } from '../src/detectors/package-manager.js';
+import { detectPackageManager } from '../src/shared/package-manager.js';
 import type { Diagnostic } from '../src/types/diagnostic.js';
 import type { RunResult } from '../src/utils/run.js';
 import { failed, fakeRun, ok } from './helpers/fake-run.js';

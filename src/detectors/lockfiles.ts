@@ -5,7 +5,7 @@
 
 import type { Detector, Diagnostic } from '../types/diagnostic.js';
 import type { InstallMarker, Lockfile, ProjectContext } from '../types/project-context.js';
-import { detectPackageManager, LOCKFILE_OWNER, type PackageManagerName } from './package-manager.js';
+import { detectPackageManager, LOCKFILE_OWNER, type PackageManagerName } from '../shared/package-manager.js';
 
 // Que archivo deja cada gestor en node_modules al terminar de instalar.
 // bun no deja ninguno que conozcamos, asi que para bun no opinamos.

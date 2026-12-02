@@ -2,7 +2,7 @@
 // Si otro programa lo ocupa (muchas veces, una copia vieja de la misma app que quedo abierta),
 // la app falla con EADDRINUSE o arranca en otro puerto sin que la persona lo note.
 
-import { FRAMEWORKS } from '../core/frameworks.js';
+import { FRAMEWORKS } from '../shared/frameworks.js';
 import type { Detector, Diagnostic } from '../types/diagnostic.js';
 import type { ProjectContext } from '../types/project-context.js';
 import { isPortInUse, type PortChecker } from '../utils/port.js';

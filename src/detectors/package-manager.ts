@@ -3,55 +3,13 @@
 
 import { homedir } from 'node:os';
 import type { Detector, Diagnostic } from '../types/diagnostic.js';
-import type { Lockfile, ProjectContext } from '../types/project-context.js';
+import { detectPackageManager, type PackageManagerInfo } from '../shared/package-manager.js';
+import type { ProjectContext } from '../types/project-context.js';
 import { runCommand, type CommandRunner } from '../utils/run.js';
 import { cleanVersion, majorOf } from '../utils/semver.js';
 
-export type PackageManagerName = 'npm' | 'pnpm' | 'yarn' | 'bun';
-
-export interface PackageManagerInfo {
-  name: PackageManagerName;
-  expectedVersion: string | null; // version exacta que pide el campo packageManager, si la pide
-  source: string; // de donde lo sacamos: 'package.json (packageManager)', un lockfile o 'default'
-}
-
-// Que gestor crea cada lockfile (lo usa tambien el detector de lockfiles)
-export const LOCKFILE_OWNER: Record<Lockfile, PackageManagerName> = {
-  'package-lock.json': 'npm',
-  'npm-shrinkwrap.json': 'npm',
-  'yarn.lock': 'yarn',
-  'pnpm-lock.yaml': 'pnpm',
-  'bun.lock': 'bun',
-  'bun.lockb': 'bun',
-};
-
-// Averigua el gestor del proyecto. Lo exporta porque el detector de dependencias tambien lo usa.
-// Orden: 1) el campo packageManager de package.json (lo mas explicito)
-//        2) el lockfile que haya
-//        3) npm, que es el que viene con Node
-// Devuelve null si la carpeta no parece un proyecto de Node (sin package.json ni lockfile).
-export function detectPackageManager(ctx: ProjectContext): PackageManagerInfo | null {
-  if (ctx.packageJsonStatus === 'missing' && ctx.lockfiles.length === 0) {
-    return null;
-  }
-
-  // Formato: 'pnpm@9.1.0' o 'pnpm@9.1.0+sha512.abc...' (lo que va despues de + es una huella, no la version)
-  const match = ctx.packageJson?.packageManager?.match(/^(npm|pnpm|yarn|bun)@([^+\s]+)/);
-  if (match) {
-    return {
-      name: match[1] as PackageManagerName,
-      expectedVersion: cleanVersion(match[2]!),
-      source: 'package.json (packageManager)',
-    };
-  }
-
-  const lockfile = ctx.lockfiles[0];
-  if (lockfile) {
-    return { name: LOCKFILE_OWNER[lockfile], expectedVersion: null, source: lockfile };
-  }
-
-  return { name: 'npm', expectedVersion: null, source: 'default' };
-}
+// Averiguar que gestor usa el proyecto (detectPackageManager) esta en shared/package-manager.ts,
+// porque la pagina web tambien lo necesita. Aca se revisa que este instalado.
 
 // Seguridad: preguntamos la version desde la carpeta personal y NO desde la del proyecto.
 // Yarn (version 2 en adelante) puede estar configurado para ejecutar un archivo del propio proyecto
