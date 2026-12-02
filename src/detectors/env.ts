@@ -62,6 +62,7 @@ export function createEnvDetector(
 }
 
 // Variables que el codigo usa pero que no estan en ningun .env, ni en el ejemplo, ni en la terminal
+// Correccion - Poll: la explicacion ya no duda del valor por defecto (esas variables ya no llegan aca)
 function usedButNotDefined(ctx: ProjectContext, platform: NodeJS.Platform, systemEnvNames: string[]): Diagnostic | null {
   // En Windows los nombres de variables no distinguen mayusculas (Path y PATH son la misma)
   const normalize = (name: string) => (platform === 'win32' ? name.toUpperCase() : name);
@@ -90,7 +91,7 @@ function usedButNotDefined(ctx: ProjectContext, platform: NodeJS.Platform, syste
         : `The code uses ${unknown.length} variables that are not in any .env file`,
     evidence: `Not defined: ${rest > 0 ? `${shown} and ${rest} more` : shown}`,
     explanation:
-      'The code reads them with process.env or import.meta.env. If the code has no default value for them, they will be "undefined" and the app may fail.',
+      'The code reads them with process.env or import.meta.env and has no default value for them, so they will be "undefined" and the app may fail.',
     solution: 'Check whether the app needs them. If it does, add them to .env (and to .env.example, so your team knows).',
   };
 }

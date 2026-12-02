@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- "The code uses variables that are not in any .env file" no longer counts names written inside quoted
+  text (for example, a script that creates files for another project), or variables the code can live
+  without: with a default value (`process.env.PORT || 3000`, `?? 'value'`), or checked before use
+  (`if (process.env.X)`, `process.env.X ? a : b`).
+
 ## [0.1.0] - 2026-12-01
 
 The first public version: a CLI that finds out why a Node.js project won't run and explains how to fix it.
