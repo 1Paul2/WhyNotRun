@@ -1,6 +1,6 @@
 {
   "name": "whynotrun",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Find out why your project won't run, and how to fix it.",
   "scripts": {
     "test": "vitest run",

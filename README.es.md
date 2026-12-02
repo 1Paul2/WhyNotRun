@@ -286,7 +286,7 @@ Ejemplo, acortado a un resultado:
 ```json
 {
   "tool": "whynotrun",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "path": "/home/runner/work/mi-app/mi-app",
   "ok": false,
   "summary": { "error": 1, "warning": 0, "info": 1, "ok": 5 },
