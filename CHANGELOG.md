@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `whynotrun <link>`: give it the link of a repository on GitHub, GitLab, Bitbucket or another Git
+  server, and it downloads the project into the current folder (`git clone --depth 1`), checks it,
+  and ends with **numbered steps to run it**: go into the folder, fix each problem in order, and
+  start the app. Running it again with the same link checks the copy that is already there.
+- Only `https://` and SSH links are accepted, links with a password or token are rejected, and Git
+  never asks for a login. Download problems (Git missing, private or missing repository, no
+  internet, a folder with the same name) are explained like any other problem.
+- A folder can be given without `--path`: `whynotrun ./my-app`.
+- `--json` includes `download` and `steps` when the project came from a link.
+
+### Changed
+
+- whynotrun now uses the network in one case: to download a repository when you give it a link.
+  Nothing about you or your projects is ever sent.
+
 ### Fixed
 
 - "The code uses variables that are not in any .env file" no longer counts names written inside quoted
