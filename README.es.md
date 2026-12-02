@@ -64,6 +64,7 @@ $ npx whynotrun
 - [Instalación](#instalación)
 - [Uso](#uso)
   - [`doctor`: revisar un proyecto](#doctor-revisar-un-proyecto)
+  - [Desde un link: descargar y revisar](#desde-un-link-descargar-y-revisar)
   - [`verify`: ver qué arreglaste](#verify-ver-qué-arreglaste)
   - [`explain`: entender un error](#explain-entender-un-error)
 - [Qué revisa](#qué-revisa)
@@ -93,6 +94,7 @@ olvidan de Windows. whynotrun es distinta:
 ## Características
 
 - 🩺 **Un solo comando** revisa Node.js, Git, el gestor de paquetes, las dependencias, los lockfiles, el `.env`, los puertos y Docker.
+- 🔗 **Dale un link**: descarga el repositorio, lo revisa y te da los pasos para correrlo, en orden.
 - 🧭 **Comandos para copiar** en cada problema, adaptados a Windows, macOS o Linux.
 - 🔎 **`explain`**: pegas un error de la terminal y te lo explica en palabras simples.
 - ✅ **`verify`**: revisa de nuevo y te muestra qué arreglaste desde la última vez.
@@ -106,6 +108,12 @@ Dentro de la carpeta del proyecto que no corre:
 
 ```bash
 npx whynotrun
+```
+
+O dale el link de un proyecto que todavía no descargaste:
+
+```bash
+npx whynotrun https://github.com/usuario/proyecto
 ```
 
 Eso es todo. Sin instalar nada y sin configurar nada.
@@ -123,7 +131,7 @@ Necesitas **Node.js 22.12 o más nuevo** para ejecutar whynotrun. Revisa tu vers
 ## Uso
 
 ```text
-whynotrun [comando] [opciones]
+whynotrun [comando] [link-o-carpeta] [opciones]
 ```
 
 | Comando | Qué hace |
@@ -137,14 +145,15 @@ Opciones generales: `-h, --help` y `-V, --version`.
 ### `doctor`: revisar un proyecto
 
 ```bash
-whynotrun                          # revisa la carpeta actual
-whynotrun doctor --path ./mi-app   # revisa otra carpeta
-whynotrun doctor --json            # salida para la CI y otros programas
+whynotrun                                     # revisa la carpeta actual
+whynotrun ./mi-app                            # revisa otra carpeta
+whynotrun https://github.com/usuario/proyecto # descarga un proyecto y lo revisa
+whynotrun doctor --json                       # salida para la CI y otros programas
 ```
 
 | Opción | Descripción |
 |---|---|
-| `-p, --path <carpeta>` | Carpeta del proyecto a revisar. Por defecto, la carpeta actual. |
+| `-p, --path <carpeta>` | Carpeta del proyecto a revisar. Por defecto, la carpeta actual. Con un link: la carpeta donde se descarga. |
 | `--json` | Muestra el resultado en formato JSON. |
 | `--no-interactive` | No ofrece revisar de nuevo con Enter (para scripts). |
 
@@ -162,6 +171,44 @@ Si hay problemas y estás usando una terminal, whynotrun ofrece revisar de nuevo
 ```text
 Press Enter to check again after fixing, or Ctrl+C to exit.
 ```
+
+### Desde un link: descargar y revisar
+
+Dale a `whynotrun` el link de un repositorio de GitHub, GitLab, Bitbucket u otro servidor de Git.
+Descarga el proyecto en la carpeta actual (como `git clone`), lo revisa y termina con los pasos para
+correrlo, en orden:
+
+```console
+$ npx whynotrun https://github.com/usuario/mi-app
+
+📥 Downloading usuario/mi-app into C:\Users\tu\proyectos\mi-app ...
+✔ Downloaded.
+
+🩺 whynotrun: checking C:\Users\tu\proyectos\mi-app
+
+✔ Node.js 24.19.0
+...
+✖ Dependencies are not installed
+...
+
+▶ To run this project:
+  1. Go into the project folder
+     cd mi-app
+  2. Dependencies are not installed
+     npm install
+  3. .env file is missing
+     copy .env.example .env
+  4. Start the app
+     npm run dev
+     This is a React + Vite project. It usually opens at http://localhost:5173
+
+1 error, 1 warning. Fix them and run: whynotrun verify
+```
+
+- El link puede ser `https://github.com/usuario/proyecto`, una página dentro del repo (`.../tree/main`), `github.com/usuario/proyecto` o SSH (`git@github.com:usuario/proyecto.git`).
+- Descarga solo la última versión (`git clone --depth 1`). Si lo corres de nuevo con el mismo link, revisa la copia que ya está.
+- Nunca pide contraseña. Para un repositorio **privado**, descárgalo tú con `git clone` y corre `whynotrun` adentro.
+- Si ya existe una carpeta con el mismo nombre y no es ese repositorio, whynotrun no la toca.
 
 ### `verify`: ver qué arreglaste
 
@@ -239,7 +286,7 @@ Ejemplo, acortado a un resultado:
 ```json
 {
   "tool": "whynotrun",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "path": "/home/runner/work/mi-app/mi-app",
   "ok": false,
   "summary": { "error": 1, "warning": 0, "info": 1, "ok": 5 },
@@ -264,6 +311,7 @@ Ejemplo de paso para GitHub Actions:
 ```
 
 `verify --json` incluye además `previousCheck` y `changes` (`fixed`, `stillThere` y `newProblems`).
+Con un link, el JSON incluye también `download` (`repository`, `folder`, `status`) y `steps`.
 
 ## Privacidad y seguridad
 
@@ -272,7 +320,7 @@ whynotrun trata el proyecto que revisa como **datos no confiables**:
 - **Solo lectura.** Nunca modifica archivos ni ejecuta arreglos: solo muestra comandos para que los copies.
 - **Sin secretos.** Solo lee los **nombres** de las variables de entorno, nunca sus valores. La única excepción es `PORT`, y solo si es un número de puerto válido. Un test con secretos falsos lo comprueba en cada cambio.
 - **Nunca ejecuta código del proyecto**: ni `npm run`, ni `postinstall`. Solo hace preguntas como `node --version` o `git --version`, y consulta los gestores de paquetes desde tu carpeta personal, porque yarn puede estar configurado para ejecutar un archivo del proyecto.
-- **Sin red.** No envía nada a ningún lado. A Corepack no se le permite descargar nada durante los chequeos.
+- **Sin red, salvo que le des un link.** No envía nada sobre ti ni sobre tus proyectos a ningún lado. Solo usa internet cuando le das un link, y únicamente para descargar ese repositorio con `git clone`. Acepta solo links `https://` y SSH (otros tipos de link de Git pueden ejecutar programas), nunca pide contraseña y nunca ejecuta nada del proyecto descargado. A Corepack no se le permite descargar nada durante los chequeos.
 - **Historial.** `doctor` y `verify` recuerdan el último resultado (solo el identificador, la gravedad y el título de cada resultado) en tu carpeta de caché, no en el proyecto:
   - Windows: `%LOCALAPPDATA%\whynotrun`
   - macOS: `~/Library/Caches/whynotrun`
@@ -295,6 +343,13 @@ Los detalles de cada chequeo están en las [limitaciones conocidas](docs/limitat
 <summary><strong>¿Modifica mis archivos o instala algo?</strong></summary>
 
 No. whynotrun solo lee. Cada arreglo es un comando que **tú** decides ejecutar.
+</details>
+
+<details>
+<summary><strong>¿Puedo revisar un repositorio privado desde su link?</strong></summary>
+
+Desde el link no: whynotrun nunca pide contraseñas. Descárgalo tú con `git clone` (Git te va a
+pedir tu inicio de sesión), entra a la carpeta y corre `npx whynotrun`.
 </details>
 
 <details>
@@ -333,6 +388,7 @@ Todavía no: la versión 0.1 es para proyectos de Node.js. Otros lenguajes está
 
 ## Hoja de ruta
 
+- 🌐 Una página web: pegas un link y ves qué necesita un proyecto para correr, sin instalar nada
 - 🌎 Mensajes en español (`--lang es`)
 - 🗂️ Monorepos y workspaces
 - 🐍 Proyectos de Python, Java, Go y Rust

@@ -62,6 +62,7 @@ $ npx whynotrun
 - [Installation](#installation)
 - [Usage](#usage)
   - [`doctor`: check a project](#doctor-check-a-project)
+  - [From a link: download and check](#from-a-link-download-and-check)
   - [`verify`: see what you fixed](#verify-see-what-you-fixed)
   - [`explain`: understand an error](#explain-understand-an-error)
 - [What it checks](#what-it-checks)
@@ -91,6 +92,7 @@ Windows. whynotrun is different:
 ## Features
 
 - 🩺 **One command** checks Node.js, Git, your package manager, dependencies, lockfiles, `.env`, ports and Docker.
+- 🔗 **Give it a link**: it downloads the repository, checks it and lists the steps to run it, in order.
 - 🧭 **Copyable commands** for every problem, adapted to Windows, macOS or Linux.
 - 🔎 **`explain`**: paste an error from the terminal and get it in plain words.
 - ✅ **`verify`**: check again and see what you fixed since last time.
@@ -104,6 +106,12 @@ Inside the folder of the project that won't run:
 
 ```bash
 npx whynotrun
+```
+
+Or give it the link of a project you haven't downloaded yet:
+
+```bash
+npx whynotrun https://github.com/owner/project
 ```
 
 That's it. No installation, no configuration.
@@ -121,7 +129,7 @@ You need **Node.js 22.12 or newer** to run whynotrun itself. Check your version 
 ## Usage
 
 ```text
-whynotrun [command] [options]
+whynotrun [command] [link-or-folder] [options]
 ```
 
 | Command | What it does |
@@ -135,14 +143,15 @@ Global options: `-h, --help` and `-V, --version`.
 ### `doctor`: check a project
 
 ```bash
-whynotrun                          # check the current folder
-whynotrun doctor --path ./my-app   # check another folder
-whynotrun doctor --json            # output for CI and other tools
+whynotrun                                   # check the current folder
+whynotrun ./my-app                          # check another folder
+whynotrun https://github.com/owner/project  # download a project and check it
+whynotrun doctor --json                     # output for CI and other tools
 ```
 
 | Option | Description |
 |---|---|
-| `-p, --path <dir>` | Folder of the project to check. Default: the current folder. |
+| `-p, --path <dir>` | Folder of the project to check. Default: the current folder. With a link: the folder to download it into. |
 | `--json` | Print the result as JSON. |
 | `--no-interactive` | Don't offer to check again with Enter (for scripts). |
 
@@ -160,6 +169,44 @@ When there are problems and you are using a terminal, whynotrun offers to check 
 ```text
 Press Enter to check again after fixing, or Ctrl+C to exit.
 ```
+
+### From a link: download and check
+
+Give `whynotrun` the link of a repository on GitHub, GitLab, Bitbucket or another Git server.
+It downloads the project into the current folder (like `git clone`), checks it, and ends with the
+steps to run it, in order:
+
+```console
+$ npx whynotrun https://github.com/owner/my-app
+
+📥 Downloading owner/my-app into C:\Users\you\projects\my-app ...
+✔ Downloaded.
+
+🩺 whynotrun: checking C:\Users\you\projects\my-app
+
+✔ Node.js 24.19.0
+...
+✖ Dependencies are not installed
+...
+
+▶ To run this project:
+  1. Go into the project folder
+     cd my-app
+  2. Dependencies are not installed
+     npm install
+  3. .env file is missing
+     copy .env.example .env
+  4. Start the app
+     npm run dev
+     This is a React + Vite project. It usually opens at http://localhost:5173
+
+1 error, 1 warning. Fix them and run: whynotrun verify
+```
+
+- Links can be `https://github.com/owner/project`, a page inside it (`.../tree/main`), `github.com/owner/project` or SSH (`git@github.com:owner/project.git`).
+- It downloads only the latest version (`git clone --depth 1`). Running it again with the same link checks the copy that is already there.
+- It never asks for a password. For a **private** repository, download it yourself with `git clone` and run `whynotrun` inside it.
+- If a folder with the same name already exists and is not that repository, whynotrun leaves it untouched.
 
 ### `verify`: see what you fixed
 
@@ -237,7 +284,7 @@ Example, shortened to one result:
 ```json
 {
   "tool": "whynotrun",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "path": "/home/runner/work/my-app/my-app",
   "ok": false,
   "summary": { "error": 1, "warning": 0, "info": 1, "ok": 5 },
@@ -262,6 +309,7 @@ Example step for GitHub Actions:
 ```
 
 `verify --json` also includes `previousCheck` and `changes` (`fixed`, `stillThere` and `newProblems`).
+With a link, the JSON also includes `download` (`repository`, `folder`, `status`) and `steps`.
 
 ## Privacy and security
 
@@ -270,7 +318,7 @@ whynotrun treats the project it checks as **untrusted data**:
 - **Read-only.** It never changes files and never runs fixes: it only shows commands for you to copy.
 - **No secrets.** It reads only the **names** of environment variables, never their values. The one exception is `PORT`, and only when it is a valid port number. A test with fake secrets checks this on every change.
 - **It never runs the project's code**: no `npm run`, no `postinstall`. It only asks questions like `node --version` or `git --version`, and runs package manager queries from your home folder, because yarn can be configured to run a file from the project.
-- **No network.** Nothing is sent anywhere. Corepack is not allowed to download anything during the checks.
+- **No network, unless you give it a link.** Nothing about you or your projects is sent anywhere. The only time whynotrun uses the internet is when you give it a link, and only to download that repository with `git clone`. It accepts only `https://` and SSH links (other kinds of Git links can run programs), never asks for a password, and never runs anything from the downloaded project. Corepack is not allowed to download anything during the checks.
 - **History.** `doctor` and `verify` remember the last result (only the id, severity and title of each result) in your cache folder, not in the project:
   - Windows: `%LOCALAPPDATA%\whynotrun`
   - macOS: `~/Library/Caches/whynotrun`
@@ -293,6 +341,13 @@ See [known limitations](docs/limitations.md) for the details of each check.
 <summary><strong>Does it change my files or install anything?</strong></summary>
 
 No. whynotrun only reads. Every fix is a command that **you** decide to run.
+</details>
+
+<details>
+<summary><strong>Can I check a private repository from its link?</strong></summary>
+
+Not from the link: whynotrun never asks for passwords. Download it yourself with `git clone`
+(Git will ask for your login), go into the folder and run `npx whynotrun`.
 </details>
 
 <details>
@@ -332,6 +387,7 @@ Not yet: version 0.1 is for Node.js projects. Other languages are on the [roadma
 
 ## Roadmap
 
+- 🌐 A web page: paste a link and see what a project needs to run, without installing anything
 - 🌎 Messages in Spanish (`--lang es`)
 - 🗂️ Monorepos and workspaces
 - 🐍 Python, Java, Go and Rust projects

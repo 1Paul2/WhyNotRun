@@ -52,8 +52,20 @@ so you can find the program yourself. Some minimal Linux installations do not in
 - `.gitignore` rules are simplified: only the root `.gitignore` is read (no sub-folders and no
   global Git settings).
 - The code search finds `process.env.NAME` and `import.meta.env.NAME`. It does not find dynamic
-  access like `process.env[name]`. It skips `node_modules`, build folders, tests and comments,
-  and reads at most 2000 files of up to 500 KB each.
+  access like `process.env[name]`. It skips `node_modules`, build folders, tests, comments and
+  quoted text, and reads at most 2000 files of up to 500 KB each.
+- A variable with a default value (`|| 3000`, `?? 'x'`, a ternary) or checked with
+  `if (process.env.NAME)` anywhere in the project is treated as optional. A quote inside the text
+  of a component (like `Don't`) can hide a usage on the same line.
+
+### Links (`whynotrun <link>`)
+- Only `https://` and SSH (`git@host:owner/project.git`) links are accepted.
+- It never asks for a password, so **private repositories** cannot be downloaded from the link:
+  clone them yourself and run whynotrun inside the folder.
+- It downloads only the latest version of the default branch (`git clone --depth 1`). A link to
+  another branch (`/tree/other-branch`) still downloads the default one. Git submodules are not
+  downloaded.
+- The download stops after 5 minutes.
 
 ### Ports
 - whynotrun checks `PORT` from `.env` and the framework default (Vite 5173, Next.js 3000).
@@ -68,4 +80,5 @@ so you can find the program yourself. Some minimal Linux installations do not in
 ## What whynotrun never does
 - It never changes files or runs fixes: it only shows commands for you to copy.
 - It never runs the project's scripts (`npm run`, `postinstall`, ...).
-- It never sends anything over the network.
+- It never sends anything about you or your projects over the network. The internet is used only
+  to download a repository when you give it a link.

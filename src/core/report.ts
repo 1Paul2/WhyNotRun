@@ -7,11 +7,14 @@ import chalk, { Chalk, type ChalkInstance } from 'chalk';
 import type { Diagnostic, Severity } from '../types/diagnostic.js';
 import type { DiagnosticRun, DiagnosticSummary } from './diagnostics.js';
 import type { RunChanges } from './history.js';
+import type { SetupStep } from './setup-steps.js';
 
 export interface ReportOptions {
   // true: con colores. Si no se indica, Chalk decide solo (sin colores si la salida va a un archivo,
   // o si la persona definio la variable de entorno NO_COLOR)
   color?: boolean;
+  // Pasos numerados para correr el proyecto (con un link): se muestran antes del resumen
+  steps?: SetupStep[];
 }
 
 const ICONS: Record<Severity, string> = { error: '✖', warning: '⚠', info: 'ℹ', ok: '✔' };
@@ -35,12 +38,29 @@ export function formatReport(rootPath: string, run: DiagnosticRun, options: Repo
     lines.push('');
   }
 
+  if (options.steps && options.steps.length > 0) {
+    lines.push(...formatSteps(options.steps, c), '');
+  }
+
   lines.push(formatSummary(run.summary, c));
   return lines.join('\n');
 }
 
-export function printReport(rootPath: string, run: DiagnosticRun): void {
-  console.log(formatReport(rootPath, run));
+export function printReport(rootPath: string, run: DiagnosticRun, options: ReportOptions = {}): void {
+  console.log(formatReport(rootPath, run, options));
+}
+
+// "To run this project:" con cada paso numerado y sus comandos debajo
+function formatSteps(steps: SetupStep[], c: ChalkInstance): string[] {
+  const lines = [c.bold('▶ To run this project:')];
+  steps.forEach((step, index) => {
+    const number = `${index + 1}.`;
+    const indent = ' '.repeat(2 + number.length + 1);
+    lines.push(`  ${number} ${step.title}`);
+    for (const command of step.commands) lines.push(indent + c.cyan(command));
+    if (step.note) lines.push(indent + c.dim(step.note));
+  });
+  return lines;
 }
 
 // Texto de `whynotrun explain`: las explicaciones de los errores reconocidos, con el mismo formato
@@ -62,6 +82,13 @@ export function formatExplanation(explanations: Diagnostic[], options: ReportOpt
     lines.push(...formatDiagnostic(explanation, c));
   }
   return lines.join('\n');
+}
+
+// Un problema suelto, con el mismo formato que en el reporte. Lo usa el CLI cuando no se llega a
+// revisar nada (por ejemplo, si no se pudo descargar el repositorio de un link).
+export function formatProblem(diagnostic: Diagnostic, options: ReportOptions = {}): string {
+  const c = options.color === undefined ? chalk : new Chalk({ level: options.color ? 1 : 0 });
+  return formatDiagnostic(diagnostic, c).join('\n');
 }
 
 // Salida para otros programas (ej: la integracion continua), con `whynotrun doctor --json`.

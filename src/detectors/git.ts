@@ -29,7 +29,8 @@ export function createGitDetector(
 // El detector listo para usar, con los comandos reales
 export const gitDetector = createGitDetector();
 
-function gitNotInstalled(platform: NodeJS.Platform): Diagnostic {
+// Exportada para reusar los comandos de instalacion cuando hace falta Git para descargar un repo
+export function gitNotInstalled(platform: NodeJS.Platform): Diagnostic {
   const install: Record<string, string> = {
     win32: 'winget install Git.Git',
     darwin: 'brew install git',
