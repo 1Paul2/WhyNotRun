@@ -64,6 +64,13 @@ export function formatExplanation(explanations: Diagnostic[], options: ReportOpt
   return lines.join('\n');
 }
 
+// Un problema suelto, con el mismo formato que en el reporte. Lo usa el CLI cuando no se llega a
+// revisar nada (por ejemplo, si no se pudo descargar el repositorio de un link).
+export function formatProblem(diagnostic: Diagnostic, options: ReportOptions = {}): string {
+  const c = options.color === undefined ? chalk : new Chalk({ level: options.color ? 1 : 0 });
+  return formatDiagnostic(diagnostic, c).join('\n');
+}
+
 // Salida para otros programas (ej: la integracion continua), con `whynotrun doctor --json`.
 // Tiene los mismos datos que el reporte de texto, sin colores ni iconos.
 export interface JsonReport {
