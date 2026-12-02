@@ -4,7 +4,7 @@
 
 import type { Detector, Diagnostic } from '../types/diagnostic.js';
 import type { ProjectContext } from '../types/project-context.js';
-import { detectPackageManager, type PackageManagerInfo } from './package-manager.js';
+import { detectPackageManager, type PackageManagerInfo } from '../shared/package-manager.js';
 
 // Cuantos nombres mostramos como maximo, para que el reporte no se llene con una lista enorme
 const MAX_NAMES_SHOWN = 5;
