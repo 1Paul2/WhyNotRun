@@ -204,6 +204,8 @@ describe('whynotrun <link>', () => {
 
     expect(status).toBe(0);
     expect(report.download).toMatchObject({ repository: 'owner/app', status: 'existing' });
+    // La persona sigue en la carpeta de arriba: el primer paso es entrar a la del proyecto
+    expect(report.steps[0]).toEqual({ title: 'Go into the project folder', commands: ['cd app'] });
     // realpathSync: en macOS /var es un acceso directo a /private/var
     expect(realpathSync(report.path)).toBe(realpathSync(app));
   });

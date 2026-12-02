@@ -3,13 +3,14 @@
 // npm la usa para crear el comando `whynotrun` al instalar el paquete.
 
 import { existsSync, readFileSync, statSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { isAbsolute, join, relative, resolve } from 'node:path';
 import { Command } from 'commander';
 import { cloneRepo, describeCloneError } from '../core/clone.js';
 import { runDiagnostics, type DiagnosticSummary } from '../core/diagnostics.js';
 import { compareRuns, loadPreviousRun, saveRun } from '../core/history.js';
 import { exitCodeFor, formatChanges, formatExplanation, formatProblem, printReport, toJsonReport } from '../core/report.js';
 import { scanProject } from '../core/scanner.js';
+import { buildSetupSteps } from '../core/setup-steps.js';
 import { allDetectors } from '../detectors/index.js';
 import { explainError } from '../explain/patterns.js';
 import type { Diagnostic } from '../types/diagnostic.js';
@@ -138,11 +139,17 @@ async function checkProject(options: CheckOptions, compare: boolean): Promise<Di
   const previous = compare ? loadPreviousRun(ctx.rootPath) : null;
   const changes = previous ? compareRuns(previous, run.diagnostics) : null;
 
+  // Con un link, la persona sigue parada en la carpeta de arriba: los pasos empiezan con el cd
+  const steps = options.download ? buildSetupSteps(run.diagnostics, folderToShow(ctx.rootPath)) : undefined;
+
   if (options.json) {
-    const report = { ...toJsonReport(ctx.rootPath, run, version), ...(options.download ? { download: options.download } : {}) };
+    const report = {
+      ...toJsonReport(ctx.rootPath, run, version),
+      ...(options.download ? { download: options.download, steps } : {}),
+    };
     console.log(JSON.stringify(compare ? { ...report, previousCheck: previous?.savedAt ?? null, changes } : report, null, 2));
   } else {
-    printReport(ctx.rootPath, run);
+    printReport(ctx.rootPath, run, { steps });
     if (compare) {
       console.log('');
       console.log(
@@ -158,6 +165,13 @@ async function checkProject(options: CheckOptions, compare: boolean): Promise<Di
   // 1 si hubo errores, para que la integracion continua (u otro programa) sepa que algo fallo
   process.exitCode = exitCodeFor(run.summary);
   return run.summary;
+}
+
+// La carpeta del proyecto como conviene escribirla en el cd: relativa a donde esta la persona
+// (ej: "express"), o completa si queda en otro lado (otro disco, o mas arriba)
+function folderToShow(projectPath: string): string {
+  const fromHere = relative(process.cwd(), projectPath);
+  return fromHere === '' || fromHere.startsWith('..') || isAbsolute(fromHere) ? projectPath : fromHere;
 }
 
 // isDefault: escribir solo `whynotrun` (sin comando) corre doctor en la carpeta actual.
