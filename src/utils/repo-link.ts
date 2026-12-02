@@ -9,6 +9,7 @@
 
 export interface RepoLink {
   cloneUrl: string; // lo que se le pasa a git clone
+  host: string; // el servidor, ej: "github.com"
   name: string; // para mostrar, ej: "facebook/react"
   folderName: string; // la carpeta que crea git clone, ej: "react"
 }
@@ -94,10 +95,17 @@ function build(kind: 'https' | 'ssh', rawHost: string, rawPath: string): RepoLin
     ok: true,
     link: {
       cloneUrl: kind === 'ssh' ? `git@${host}:${path}` : `https://${host}/${path}`,
+      host,
       name: segments.map((part) => part.replace(/\.git$/i, '')).join('/'),
       folderName,
     },
   };
+}
+
+// Si dos links apuntan al mismo repositorio, aunque uno sea https y el otro SSH, o cambien las
+// mayusculas (GitHub no distingue Facebook/React de facebook/react)
+export function isSameRepo(a: RepoLink, b: RepoLink): boolean {
+  return a.host === b.host && a.name.toLowerCase() === b.name.toLowerCase();
 }
 
 // Mensajes para la persona. Nunca incluyen el link original, por si traia un token.
