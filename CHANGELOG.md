@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-01
+
+Check a project you haven't downloaded yet: give whynotrun its link.
+
 ### Added
 
 - `whynotrun <link>`: give it the link of a repository on GitHub, GitLab, Bitbucket or another Git
@@ -89,5 +93,6 @@ The first public version: a CLI that finds out why a Node.js project won't run a
 - Package manager versions are checked from the home folder, because yarn can be configured to run a
   file from the project. Corepack is not allowed to download anything.
 
-[Unreleased]: https://github.com/1Paul2/whynotrun/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/1Paul2/whynotrun/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/1Paul2/whynotrun/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/1Paul2/whynotrun/releases/tag/v0.1.0

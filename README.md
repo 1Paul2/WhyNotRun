@@ -284,7 +284,7 @@ Example, shortened to one result:
 ```json
 {
   "tool": "whynotrun",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "path": "/home/runner/work/my-app/my-app",
   "ok": false,
   "summary": { "error": 1, "warning": 0, "info": 1, "ok": 5 },
