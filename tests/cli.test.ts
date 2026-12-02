@@ -169,3 +169,51 @@ describe('whynotrun CLI', () => {
     expect(JSON.parse(stdout)).toMatchObject({ ok: false, error: 'Folder not found' });
   });
 });
+
+// Con un link. Ningun test descarga nada de internet: se prueban los casos que se resuelven antes.
+describe('whynotrun <link>', () => {
+  it('checks a folder given without --path', () => {
+    const project = createTempProject({ 'package.json': '{}' });
+    const { stdout, status } = runCli([project]);
+
+    expect(status).toBe(0);
+    expect(stdout).toContain(`whynotrun: checking ${project}`);
+  });
+
+  it('rejects links that could run programs, without calling Git, also as JSON', () => {
+    const text = runCli(['ext::sh -c calc']);
+    expect(text.status).toBe(1);
+    expect(text.stderr).toContain('This link cannot be used');
+    expect(text.stderr).toContain('Only https:// links');
+    expect(text.stdout).not.toContain('Downloading');
+
+    const json = runCli(['https://ghp_TOKEN@github.com/owner/app', '--json']);
+    expect(json.status).toBe(1);
+    expect(json.stdout).not.toContain('ghp_TOKEN');
+    expect(JSON.parse(json.stdout)).toMatchObject({ ok: false, error: 'link.invalid' });
+  });
+
+  it('checks the copy that is already downloaded instead of downloading again', () => {
+    const parent = createTempProject({ 'app/package.json': '{}' });
+    const app = join(parent, 'app');
+    spawnSync('git', ['init', '-q'], { cwd: app });
+    spawnSync('git', ['remote', 'add', 'origin', 'git@github.com:owner/app.git'], { cwd: app });
+
+    const { stdout, status } = runCli(['https://github.com/owner/app', '--json'], parent);
+    const report = JSON.parse(stdout);
+
+    expect(status).toBe(0);
+    expect(report.download).toMatchObject({ repository: 'owner/app', status: 'existing' });
+    // realpathSync: en macOS /var es un acceso directo a /private/var
+    expect(realpathSync(report.path)).toBe(realpathSync(app));
+  });
+
+  it('does not touch a folder with the same name that is not the repository', () => {
+    const parent = createTempProject({ 'app/notes.txt': 'mine' });
+    const { stderr, status } = runCli(['https://github.com/owner/app'], parent);
+
+    expect(status).toBe(1);
+    expect(stderr).toContain('There is already a folder called app here');
+    expect(readFileSync(join(parent, 'app', 'notes.txt'), 'utf8')).toBe('mine');
+  });
+});
